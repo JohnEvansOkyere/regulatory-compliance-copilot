@@ -1,0 +1,11 @@
+[
+  {
+    "obligation_id": "obl-records-6y",
+    "segment_id": "seg-a-records",
+    "quantity": "record retention",
+    "unit": "years",
+    "obligation_value": 6,
+    "policy_value": 5,
+    "result": "weaker"
+  }
+]

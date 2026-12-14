@@ -1,0 +1,8 @@
+[
+  {
+    "instrument_id": "syn-aml",
+    "from_version_id": "syn-aml-v1",
+    "to_version_id": "syn-aml-v2",
+    "detected_on": "2026-01-01"
+  }
+]

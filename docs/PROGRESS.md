@@ -6,14 +6,14 @@ What's *built* is tracked here, and what's *understood* is tracked in [LEARNING_
 ## Current state
 - **Active milestone:** [M1 — Agent runtime skeleton](milestones/M1_agent_runtime.md)
 - **Last updated:** 2026-12-14
-- **Latest:** M0 closed 2026-12-14. `make check` passes (64 tests). M1 is next.
+- **Latest:** M1 in progress (slice 1 of 3 done 2026-12-14: state, config, tool registry, budgets, mock LLM, structured-output retry). `make check` passes (164 tests). Next: slice 2 (nodes, graph, HITL, in-memory checkpointer).
 - **Baseline:** the repo has been re-scoped to **RegComply GH** (a Regulatory Compliance Copilot). Specs, the agent design, and milestones are written. Tooling (uv, ruff, mypy strict, pytest, CI, Makefile) and the architecture fitness tests are in place, and `make check` passes. No application code yet.
 
 ## Milestone status
 | ID | Name | Status | Date | Evidence |
 |---|---|---|---|---|
 | M0 | Platform foundation | ✅ | 2026-12-14 | M0-AT1…AT8 automated and passing (`make check`: 64 passed, 0 failed); `/health` checked live with uvicorn + curl |
-| M1 | Agent runtime skeleton (6 agents wired) | ⬜ | | |
+| M1 | Agent runtime skeleton (6 agents wired) | 🟨 | 2026-12-14 | Slice 1/3: AT4, AT5, AT9, AT10 pass at registry/loop level; AT6 at guard/loop level (node-level in slice 2) |
 | M2 | Regulatory corpus ingestion | ⬜ | | |
 | M3 | Hybrid retrieval + eval harness | ⬜ | | |
 | M4 | Module A: Knowledge Assistant | ⬜ | | |
@@ -39,13 +39,18 @@ _None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. 
 ## Known gaps / tech debt
 - The CI `integration` job tolerates "no tests collected" until M1.
 - `starlette.testclient` warns that `httpx` is deprecated in favour of `httpx2`. Harmless for now; revisit when upgrading test deps.
+- M1 slice 1: token budgets inside one tool loop are checked when the loop returns, not per turn (ADR-010). Steps and time are checked per call.
+- M1 slice 1: budgets not given in AGENTIC_DESIGN §4 (most step and time limits) are marked "(M1 default)" in `config/agents.yaml`. Tune them from measurements.
+- M1 slice 1: prompt IDs in `config/agents.yaml` are pinned, but the prompt files don't exist yet. They arrive with each agent's real implementation (M4+).
 - Uvicorn's own access log isn't routed through structlog/redaction. It logs only method, path and status, but should be unified (NFR-OBS) when request logging is added.
 
 ## Backlog
+- Tool argument size limits beyond the per-field ones (e.g. list lengths) once real services land.
 - Makefile `eval` target message says the harness arrives in M5; AGENTS.md says M3. `evals/__main__.py` placeholder now prints M3. Align the Makefile text.
 
 ## Session log
 | Date | Milestone | Summary | Commit |
 |---|---|---|---|
 | 2026-12-14 | — | Re-scoped starter pack to the Regulatory Compliance Copilot; agent-ready structure | |
-| 2026-12-14 | M0 | Settings, redacting logs, correlation IDs, error envelope, Principal/roles/dev tokens, Clock/Ids, health endpoints, layer packages. `make check` green; `/health` verified live. Contract: added `bad_request`/`method_not_allowed` and the unknown-code rule (ADR-009, owner-approved) | (uncommitted) |
+| 2026-12-14 | M0 | Settings, redacting logs, correlation IDs, error envelope, Principal/roles/dev tokens, Clock/Ids, health endpoints, layer packages. `make check` green; `/health` verified live. Contract: added `bad_request`/`method_not_allowed` and the unknown-code rule (ADR-009, owner-approved) | 54e0e58 |
+| 2026-12-14 | M1 (slice 1/3) | `CaseState` + reducers, domain models (`Role`/`Principal` moved to `domain.access`), `config/agents.yaml` + fail-fast loader (wired into app startup), 17 typed stub tools on synthetic fixtures, `ToolRegistry` (allow-list, role, read-only, injected scope, audited refusals, retry), budgets, `ScriptedMockLLM`, validate→retry→human-review helper, AT10 architecture test. Added `pyyaml` (owner-approved). ADR-010. `make check`: 164 passed | (uncommitted) |

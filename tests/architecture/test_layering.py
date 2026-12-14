@@ -96,6 +96,22 @@ def test_layer_does_not_import_forbidden_modules(layer: str) -> None:
     assert _violations(layer) == []
 
 
+AGENT_FRAMEWORKS = ("langgraph", "langchain_core")
+
+
+def test_m1_at10_agent_framework_only_under_agents() -> None:
+    """LangGraph and langchain-core are imported only in `agents/` (ADR-004). Together with the
+    `agents` rule above, agents never import vendor LLM SDKs, DB drivers, or HTTP."""
+    found = []
+    for file in sorted(PKG.rglob("*.py")):
+        if (PKG / "agents") in file.parents:
+            continue
+        for name in _imports(file):
+            if any(name == fw or name.startswith(fw + ".") for fw in AGENT_FRAMEWORKS):
+                found.append(f"{file.relative_to(PKG.parent)} imports {name}")
+    assert found == []
+
+
 def test_package_imports() -> None:
     import financial_docs_copilot
 

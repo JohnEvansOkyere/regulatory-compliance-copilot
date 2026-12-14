@@ -1,0 +1,12 @@
+[
+  {
+    "from_version_id": "syn-aml-v1",
+    "to_version_id": "syn-aml-v2",
+    "change_id": "chg-records",
+    "lineage_id": "lin-records",
+    "change_type": "tightened",
+    "from_obligation_id": "obl-records-5y",
+    "to_obligation_id": "obl-records-6y",
+    "rationale": "Minimum record retention increased from five to six years (s.13)."
+  }
+]

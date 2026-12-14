@@ -11,64 +11,17 @@ from __future__ import annotations
 
 import hmac
 from collections.abc import Awaitable, Callable
-from enum import StrEnum
 from typing import Annotated
 
 import structlog
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict
 
 from financial_docs_copilot.core.config import DEV_TOKEN_ENVS, AuthMode, Settings, get_settings
 from financial_docs_copilot.core.errors import Forbidden, Unauthenticated
+from financial_docs_copilot.domain.access import Principal, Role
 
 log = structlog.get_logger(__name__)
-
-
-class Role(StrEnum):
-    """Roles, ordered by privilege: viewer < analyst < compliance_officer < admin."""
-
-    VIEWER = "viewer"
-    ANALYST = "analyst"
-    COMPLIANCE_OFFICER = "compliance_officer"
-    ADMIN = "admin"
-
-    @property
-    def rank(self) -> int:
-        return _ROLE_RANK[self]
-
-    def __lt__(self, other: str) -> bool:
-        if not isinstance(other, Role):
-            return NotImplemented
-        return self.rank < other.rank
-
-    def __le__(self, other: str) -> bool:
-        if not isinstance(other, Role):
-            return NotImplemented
-        return self.rank <= other.rank
-
-    def __gt__(self, other: str) -> bool:
-        if not isinstance(other, Role):
-            return NotImplemented
-        return self.rank > other.rank
-
-    def __ge__(self, other: str) -> bool:
-        if not isinstance(other, Role):
-            return NotImplemented
-        return self.rank >= other.rank
-
-
-_ROLE_RANK: dict[Role, int] = {role: rank for rank, role in enumerate(Role)}
-
-
-class Principal(BaseModel):
-    """Who is calling, for which tenant, with which role."""
-
-    model_config = ConfigDict(frozen=True)
-
-    tenant_id: str
-    user_id: str
-    role: Role
 
 
 FIXTURE_TENANTS: tuple[str, ...] = ("tenant-a", "tenant-b")

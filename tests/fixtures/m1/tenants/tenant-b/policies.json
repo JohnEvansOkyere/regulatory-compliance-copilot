@@ -1,0 +1,10 @@
+[
+  {
+    "policy_id": "pol-b-aml",
+    "title": "Tenant B Customer Policy (synthetic)",
+    "version": "1.0",
+    "segment_ids": [
+      "seg-b-identity"
+    ]
+  }
+]

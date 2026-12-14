@@ -12,6 +12,8 @@ from typing import Any
 from fastapi import FastAPI
 
 from financial_docs_copilot import __version__
+from financial_docs_copilot.agents.config import load_agents_config
+from financial_docs_copilot.agents.tools.stubs import tool_catalog
 from financial_docs_copilot.api import health
 from financial_docs_copilot.core.clock import Clock, SystemClock
 from financial_docs_copilot.core.config import Settings
@@ -30,6 +32,13 @@ def create_app(
     settings = settings or Settings()
     id_generator = id_generator or UuidGenerator()
     configure_logging(settings)
+    # Fail fast on an invalid agent contract (INV-10): the app does not start.
+    agents_config = load_agents_config(
+        settings.agent_config_path,
+        tools=tool_catalog(),
+        run_max_tokens=settings.run_max_tokens,
+        run_max_seconds=settings.run_max_seconds,
+    )
 
     app = FastAPI(
         title="RegComply GH",
@@ -40,6 +49,7 @@ def create_app(
         ),
     )
     app.state.settings = settings
+    app.state.agents_config = agents_config
     app.state.clock = clock or SystemClock()
     app.state.id_generator = id_generator
     app.state.readiness = health.ReadinessRegistry()

@@ -1,0 +1,29 @@
+[
+  {
+    "segment_id": "seg-a-identity",
+    "policy_id": "pol-a-aml",
+    "path": "2.1",
+    "heading": "Customer identification",
+    "page": 1,
+    "char_start": 0,
+    "char_end": 113,
+    "topic_tags": [
+      "cdd",
+      "kyc"
+    ],
+    "text": "Staff shall verify the identity of every customer using a valid national identity card before opening an account."
+  },
+  {
+    "segment_id": "seg-a-records",
+    "policy_id": "pol-a-aml",
+    "path": "4.2",
+    "heading": "Record retention",
+    "page": 2,
+    "char_start": 120,
+    "char_end": 209,
+    "topic_tags": [
+      "record_keeping"
+    ],
+    "text": "Customer identification records shall be kept for five years after the account is closed."
+  }
+]

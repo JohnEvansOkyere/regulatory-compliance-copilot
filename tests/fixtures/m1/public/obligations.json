@@ -1,0 +1,79 @@
+[
+  {
+    "obligation_id": "obl-cdd-verify",
+    "lineage_id": "lin-cdd-verify",
+    "version_id": "syn-aml-v2",
+    "provision_id": "syn-aml-v2-s12",
+    "actor": "reporting institution",
+    "modality": "shall",
+    "action": "verify the identity of a customer before establishing a business relationship",
+    "status": "verified",
+    "topic_tags": [
+      "cdd",
+      "kyc"
+    ],
+    "provenance": {
+      "instrument_id": "syn-aml",
+      "version_id": "syn-aml-v2",
+      "provision_id": "syn-aml-v2-s12",
+      "provision_path": "Part II > s.12",
+      "page": 3,
+      "char_start": 32,
+      "char_end": 145,
+      "parser": "fixture",
+      "model": null,
+      "prompt_version": null
+    }
+  },
+  {
+    "obligation_id": "obl-records-6y",
+    "lineage_id": "lin-records",
+    "version_id": "syn-aml-v2",
+    "provision_id": "syn-aml-v2-s13",
+    "actor": "reporting institution",
+    "modality": "shall",
+    "action": "keep records of customer identification for at least six years after the relationship ends",
+    "status": "verified",
+    "topic_tags": [
+      "record_keeping"
+    ],
+    "provenance": {
+      "instrument_id": "syn-aml",
+      "version_id": "syn-aml-v2",
+      "provision_id": "syn-aml-v2-s13",
+      "provision_path": "Part II > s.13",
+      "page": 3,
+      "char_start": 146,
+      "char_end": 280,
+      "parser": "fixture",
+      "model": null,
+      "prompt_version": null
+    }
+  },
+  {
+    "obligation_id": "obl-str-24h",
+    "lineage_id": "lin-str",
+    "version_id": "syn-aml-v2",
+    "provision_id": "syn-aml-v2-s14",
+    "actor": "reporting institution",
+    "modality": "shall",
+    "action": "report a suspicious transaction to the Synthetic Financial Intelligence Unit within 24 hours",
+    "status": "verified",
+    "topic_tags": [
+      "str",
+      "reporting"
+    ],
+    "provenance": {
+      "instrument_id": "syn-aml",
+      "version_id": "syn-aml-v2",
+      "provision_id": "syn-aml-v2-s14",
+      "provision_path": "Part II > s.14",
+      "page": 4,
+      "char_start": 0,
+      "char_end": 152,
+      "parser": "fixture",
+      "model": null,
+      "prompt_version": null
+    }
+  }
+]

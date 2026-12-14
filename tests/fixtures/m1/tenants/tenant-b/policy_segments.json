@@ -1,0 +1,16 @@
+[
+  {
+    "segment_id": "seg-b-identity",
+    "policy_id": "pol-b-aml",
+    "path": "1.1",
+    "heading": "Identity checks",
+    "page": 1,
+    "char_start": 0,
+    "char_end": 97,
+    "topic_tags": [
+      "cdd",
+      "record_keeping"
+    ],
+    "text": "TENANT-B-CONFIDENTIAL-MARKER Staff shall verify customer identity and keep records for ten years."
+  }
+]

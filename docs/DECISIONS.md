@@ -80,6 +80,18 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 - **Consequences:** status codes stay accurate for proxies and monitoring; clients stay forward-compatible. A test pins the 405 behaviour.
 - **Revisit when:** external integrators need a standard error format (consider RFC 9457 in a `v2`).
 
+## ADR-010 — Tool calls: runtime-owned execution, injected scope, refusal instead of exceptions
+- **Date:** 2026-12-14 · **Status:** accepted (M1 slice 1)
+- **Context:** INV-10/11/13 require that a model can never run a tool outside its allow-list, change state, or choose the tenant. Vendor tool-calling APIs differ, and LLM adapters must stay replaceable (INV-16).
+- **Decision:**
+  - `LLMProvider.tool_loop(request, execute)` lets the adapter drive the vendor's message format, but **every** tool call goes through the `execute` callback the agent runtime supplies. That callback checks the budget, then calls `ToolRegistry.invoke`, which checks the agent, allow-list, `read_only`, `min_role` and scope.
+  - `ToolContext` (tenant, principal, as-of, run) is injected by the registry. Tool argument models forbid extra fields, and the `@tool` decorator refuses any schema containing a scope field. A call whose arguments *try* to set one is refused and audited as `scope_override_attempt`, not silently ignored.
+  - Refusals, invalid arguments and tool errors come back as typed outcomes (codes only, recorded as steps). Refusals are also audited. They never raise, so a node can continue or escalate. Budget exhaustion halts the loop.
+  - The provider returns raw JSON. Validation, the one retry and `needs_human_review` live in one runtime helper (`agents/structured.py`), never in adapters (INV-07).
+  - `Role`/`Principal` moved from `core.security` to `domain.access` (re-exported), so `agents/` and `services/` can use them without importing FastAPI.
+- **Consequences:** one enforcement point that's easy to test. Token budgets inside a single tool loop are checked when the loop returns, not per turn (steps and time are checked per call).
+- **Revisit when:** a real provider needs per-turn token accounting (M4), or streaming tool calls.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

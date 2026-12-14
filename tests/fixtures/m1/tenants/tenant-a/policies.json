@@ -1,0 +1,11 @@
+[
+  {
+    "policy_id": "pol-a-aml",
+    "title": "Tenant A AML and KYC Policy (synthetic)",
+    "version": "3.0",
+    "segment_ids": [
+      "seg-a-identity",
+      "seg-a-records"
+    ]
+  }
+]

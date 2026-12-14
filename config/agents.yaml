@@ -1,0 +1,62 @@
+# Agent contracts (INV-10, AGENTIC_DESIGN §4). Loaded and validated at startup: an unknown agent or
+# tool, a missing agent, or a state-changing tool on an allow-list stops the app from starting.
+#
+# Budgets: values from AGENTIC_DESIGN §4 where it gives them; the rest are initial values marked
+# "(M1 default)" and are tuned from measurements in later milestones.
+# `max_steps` counts tool calls and LLM calls. Run-wide token and time limits come from
+# RUN_MAX_TOKENS / RUN_MAX_SECONDS in settings.
+# Prompts: `area/name.vN` pins the runtime prompt version (prompts/<area>/<name>.v<N>.md). The
+# prompt files themselves arrive with each agent's real implementation (M4+).
+version: 1
+
+run:
+  max_steps: 60                      # (M1 default)
+
+agents:
+  supervisor:
+    mode: workflow                   # + LLM intent/decomposition for qa
+    tools: [classify_intent, decompose_question]
+    budget: {max_steps: 10, max_tokens: 4000, max_seconds: 30}   # 10 routing steps/run; tokens, seconds (M1 default)
+    prompts: [supervisor/classify_intent.v1, supervisor/decompose_question.v1]
+
+  research:
+    mode: agentic                    # corrective retrieval loop
+    tools:
+      - search_provisions
+      - get_provision
+      - get_ancestors
+      - get_definition
+      - follow_cross_reference
+      - list_obligations
+      - search_policy
+    budget: {max_steps: 8, max_tokens: 30000, max_seconds: 120}  # 6 tool iterations + answer + 1 retry; seconds (M1 default)
+    prompts: [research/answer.v1, research/grade_evidence.v1]
+
+  policy_analysis:
+    mode: workflow
+    tools: [get_policy, search_policy, get_policy_section]
+    budget: {max_steps: 20, max_tokens: 20000, max_seconds: 120} # 1 pass + 20k tokens; steps, seconds (M1 default)
+    prompts: [policy_analysis/segment_policy.v1]
+
+  gap_analysis:
+    mode: workflow                   # fanned out per obligation with Send
+    tools: [get_obligation, search_policy, compare_thresholds]
+    budget: {max_steps: 6, max_tokens: 3000, max_seconds: 60, per_item: true}  # 3k tokens per obligation; steps, seconds (M1 default)
+    prompts: [gap_analysis/assess_coverage.v1]
+
+  monitoring:
+    mode: workflow
+    tools: [check_sources, diff_versions, diff_obligations, search_policy, get_policy_section]
+    budget: {max_steps: 20, max_tokens: 40000, max_seconds: 300} # 40k tokens/run; steps, seconds (M1 default)
+    prompts: [monitoring/classify_change.v1, monitoring/draft_task.v1]
+
+  reporting:
+    mode: workflow
+    tools: [render_report]
+    budget: {max_steps: 5, max_tokens: 15000, max_seconds: 120}  # 15k tokens; steps, seconds (M1 default)
+    prompts: [reporting/executive_summary.v1]
+
+  citation_verifier:
+    mode: deterministic              # not an agent: no LLM, no tools
+    tools: []
+    budget: {max_steps: 1, max_tokens: 0, max_seconds: 10}
