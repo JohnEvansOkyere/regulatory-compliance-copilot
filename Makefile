@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 APP := financial_docs_copilot.main:app
 
-.PHONY: help setup fmt lint typecheck test test-integration check run up down eval clean
+.PHONY: help setup fmt lint typecheck test test-integration check run up down eval graph clean
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -46,6 +46,9 @@ eval: ## Run evaluation suite and write a report to evals/reports/
 	@if uv run python -c "import financial_docs_copilot.evals" 2>/dev/null; then \
 		uv run python -m financial_docs_copilot.evals; \
 	else echo "Eval harness not implemented yet (arrives in milestone M5)."; fi
+
+graph: ## Regenerate docs/generated/graph.md from the compiled agent graph
+	uv run python -m financial_docs_copilot.agents.graph
 
 clean: ## Remove caches (keeps .venv and data)
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov

@@ -39,6 +39,10 @@ flowchart TB
   SUP -->|done / abstain / escalate| END((end))
 ```
 
+For `gap_analysis`, Research first scopes the in-scope obligations (the dotted edge) and returns through the
+citation verifier to the supervisor, which then starts Policy Analysis (ADR-011). The compiled graph is
+exported to `docs/generated/graph.md` (`make graph`).
+
 Gap analysis fans out **per obligation** with LangGraph `Send` (map-reduce), so each obligation is assessed
 independently, in parallel, and with isolated failures.
 

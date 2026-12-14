@@ -20,7 +20,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from financial_docs_copilot.domain.access import Principal
-from financial_docs_copilot.domain.approvals import ApprovalRecord
+from financial_docs_copilot.domain.approvals import ApprovalRecord, InterruptKind
 from financial_docs_copilot.domain.changes import ObligationChange, RemediationTaskDraft
 from financial_docs_copilot.domain.errors import SafeError
 from financial_docs_copilot.domain.evidence import AnswerDraft, EvidenceItem
@@ -43,6 +43,7 @@ AgentName = Literal[
     "citation_verifier",
 ]
 AGENT_NAMES: tuple[str, ...] = get_args(AgentName)
+PlanNode = AgentName | InterruptKind
 
 # Set once when a run starts, from the authenticated request. Nodes may never change them
 # (INV-03, INV-13). The graph slice enforces this on every node update.
@@ -97,8 +98,12 @@ TaskRequest = Annotated[
 
 
 class PlanStep(_StateModel):
+    """One step of the supervisor's plan. Steps are grouped into segments: the supervisor starts a
+    segment, the graph's edges run it, and control returns to the supervisor at its end."""
+
     step_id: str
-    node: AgentName
+    segment: int = Field(ge=0)
+    node: PlanNode
     status: Literal["pending", "running", "done", "skipped", "escalated"] = "pending"
     item_id: str | None = None
 
@@ -239,6 +244,7 @@ __all__ = [
     "ChangeAnalysisRequest",
     "GapAnalysisRequest",
     "GapScope",
+    "PlanNode",
     "PlanStep",
     "QARequest",
     "ReportRequest",

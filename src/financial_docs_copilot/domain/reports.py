@@ -16,11 +16,12 @@ class ReportSentence(DomainModel):
     text: str = Field(min_length=1)
     finding_ids: list[str] = Field(default_factory=list)
     citation_ids: list[str] = Field(default_factory=list)
+    change_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _traceable(self) -> Self:
-        if not self.finding_ids and not self.citation_ids:
-            msg = "every report sentence must reference a finding or a citation"
+        if not (self.finding_ids or self.citation_ids or self.change_ids):
+            msg = "every report sentence must reference a finding, citation or change"
             raise ValueError(msg)
         return self
 

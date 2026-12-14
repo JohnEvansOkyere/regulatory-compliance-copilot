@@ -6,14 +6,14 @@ What's *built* is tracked here, and what's *understood* is tracked in [LEARNING_
 ## Current state
 - **Active milestone:** [M1 — Agent runtime skeleton](milestones/M1_agent_runtime.md)
 - **Last updated:** 2026-12-14
-- **Latest:** M1 in progress (slice 1 of 3 done 2026-12-14: state, config, tool registry, budgets, mock LLM, structured-output retry). `make check` passes (164 tests). Next: slice 2 (nodes, graph, HITL, in-memory checkpointer).
+- **Latest:** M1 in progress: slices 1–2 of 3 done 2026-12-14. The full graph runs every task type end to end with the mock LLM and an in-memory checkpointer. `make check` passes (224 tests). Next: slice 3 (Postgres checkpointer, Alembic 0001, run store, API, runner). Port 5432 is taken on this machine (see Known gaps).
 - **Baseline:** the repo has been re-scoped to **RegComply GH** (a Regulatory Compliance Copilot). Specs, the agent design, and milestones are written. Tooling (uv, ruff, mypy strict, pytest, CI, Makefile) and the architecture fitness tests are in place, and `make check` passes. No application code yet.
 
 ## Milestone status
 | ID | Name | Status | Date | Evidence |
 |---|---|---|---|---|
 | M0 | Platform foundation | ✅ | 2026-12-14 | M0-AT1…AT8 automated and passing (`make check`: 64 passed, 0 failed); `/health` checked live with uvicorn + curl |
-| M1 | Agent runtime skeleton (6 agents wired) | 🟨 | 2026-12-14 | Slice 1/3: AT4, AT5, AT9, AT10 pass at registry/loop level; AT6 at guard/loop level (node-level in slice 2) |
+| M1 | Agent runtime skeleton (6 agents wired) | 🟨 | 2026-12-14 | Slices 1–2/3: AT1, AT2, AT4, AT5, AT6, AT9, AT10, AT11 pass in graph tests; AT3 graph-level (the API 403 part is slice 3); AT8 trace fields checked in the recorder (endpoint in slice 3); AT7 not started |
 | M2 | Regulatory corpus ingestion | ⬜ | | |
 | M3 | Hybrid retrieval + eval harness | ⬜ | | |
 | M4 | Module A: Knowledge Assistant | ⬜ | | |
@@ -39,6 +39,10 @@ _None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. 
 ## Known gaps / tech debt
 - The CI `integration` job tolerates "no tests collected" until M1.
 - `starlette.testclient` warns that `httpx` is deprecated in favour of `httpx2`. Harmless for now; revisit when upgrading test deps.
+- `make up` fails here: host port 5432 is already in use (another Postgres?). Needed for M1 slice 3: free the port or remap the compose port.
+- M1 slice 2: the supervisor classifies QA intent but doesn't decompose multi-part questions yet (`decompose_question` is allow-listed; used in M4).
+- M1 slice 2: `review_obligations` is implemented (payload + checks, unit-tested) but wired into the graph only in M5 (ADR-011).
+- M1 slice 2: the citation verifier checks exact substring + existence; the explicit in-force/version check arrives in M4 (M1 evidence already comes from as-of-filtered tools).
 - M1 slice 1: token budgets inside one tool loop are checked when the loop returns, not per turn (ADR-010). Steps and time are checked per call.
 - M1 slice 1: budgets not given in AGENTIC_DESIGN §4 (most step and time limits) are marked "(M1 default)" in `config/agents.yaml`. Tune them from measurements.
 - M1 slice 1: prompt IDs in `config/agents.yaml` are pinned, but the prompt files don't exist yet. They arrive with each agent's real implementation (M4+).
@@ -53,4 +57,5 @@ _None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. 
 |---|---|---|---|
 | 2026-12-14 | — | Re-scoped starter pack to the Regulatory Compliance Copilot; agent-ready structure | |
 | 2026-12-14 | M0 | Settings, redacting logs, correlation IDs, error envelope, Principal/roles/dev tokens, Clock/Ids, health endpoints, layer packages. `make check` green; `/health` verified live. Contract: added `bad_request`/`method_not_allowed` and the unknown-code rule (ADR-009, owner-approved) | 54e0e58 |
-| 2026-12-14 | M1 (slice 1/3) | `CaseState` + reducers, domain models (`Role`/`Principal` moved to `domain.access`), `config/agents.yaml` + fail-fast loader (wired into app startup), 17 typed stub tools on synthetic fixtures, `ToolRegistry` (allow-list, role, read-only, injected scope, audited refusals, retry), budgets, `ScriptedMockLLM`, validate→retry→human-review helper, AT10 architecture test. Added `pyyaml` (owner-approved). ADR-010. `make check`: 164 passed | (uncommitted) |
+| 2026-12-14 | M1 (slice 1/3) | `CaseState` + reducers, domain models (`Role`/`Principal` moved to `domain.access`), `config/agents.yaml` + fail-fast loader (wired into app startup), 17 typed stub tools on synthetic fixtures, `ToolRegistry` (allow-list, role, read-only, injected scope, audited refusals, retry), budgets, `ScriptedMockLLM`, validate→retry→human-review helper, AT10 architecture test. Added `pyyaml` (owner-approved). ADR-010. `make check`: 164 passed | f9da52c |
+| 2026-12-14 | M1 (slice 2/3) | Supervisor + research, citation verifier, policy analysis, gap analysis (`Send` fan-out), monitoring, reporting nodes; HITL gates for findings/tasks/publication; `build_graph` + Mermaid export (`make graph`, `docs/generated/graph.md`); risk rule matrix (domain), citation verification + decision-language guard (services); 27 graph tests. Added `langgraph`. ADR-011. `make check`: 224 passed | (uncommitted) |

@@ -92,6 +92,20 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 - **Consequences:** one enforcement point that's easy to test. Token budgets inside a single tool loop are checked when the loop returns, not per turn (steps and time are checked per call).
 - **Revisit when:** a real provider needs per-turn token accounting (M4), or streaming tool calls.
 
+## ADR-011 — How the M1 graph realises AGENTIC_DESIGN §2 (gap ordering, HITL gates, IDs)
+- **Date:** 2026-12-14 · **Status:** accepted (M1 slice 2)
+- **Context:** §2's diagram routes `gap_analysis` as SUP → Policy Analysis → Gap Analysis, with a dotted "obligations in scope" edge from Research. But Policy Analysis needs the in-scope obligations before it can retrieve candidate policy spans for each one. LangGraph also discards a node's updates when it calls `interrupt()`, and re-runs the node from its start on resume.
+- **Decision:**
+  - **Gap ordering.** The supervisor's plan for `gap_analysis` has two segments: [research (scope obligations, one deterministic `list_obligations` call) → citation_verifier] → supervisor → [policy_analysis → gap_analysis ×N (`Send`) → review_findings]. This uses only edges that exist in §2 and makes the dotted edge concrete. No agent, mode or `CaseState` field is added.
+  - **Plan segments.** `PlanStep` gains `segment`, and its `node` may name a HITL gate. The supervisor starts a segment and marks it done (or escalated) when control returns.
+  - **HITL gates take two passes.** The first pass sets `status="awaiting_human"`, so the paused checkpoint and `GET /runs` say so. The second pass calls `interrupt()`. Nothing before `interrupt()` has side effects. `check_resume` (tenant, role ≥ compliance_officer, SoD, reason for reject/edit, editable fields, re-validated values) runs in the API before resuming (slice 3, which also audits refusals) and again in the gate. An invalid decision re-interrupts and never takes effect.
+  - **`review_obligations`.** Its payload and checks exist now. It's wired into the graph with obligation extraction in M5, because none of the four M1 task types triggers it.
+  - **Report runs** are seeded by the launcher with the source run's state. The reporting node uses only approved items.
+  - **Deterministic IDs.** Nodes derive IDs from their inputs (`finding-<obligation_id>`, `report-<run_id>`, `<interrupt>:<run_id>`), so replay and resume are deterministic.
+  - **The research iteration cap** (6, §4) counts as the agent's budget: hitting it escalates like any other budget.
+- **Consequences:** the graph shape is stable for M4–M8. Gap runs pass through the supervisor once more (3 routing steps of 10).
+- **Revisit when:** obligation scoping needs an LLM (then Research runs agentically for gap runs too), or a second gap-style workflow appears.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

@@ -51,7 +51,7 @@ def test_claim_needs_a_citation() -> None:
 
 
 def test_report_sentence_must_be_traceable() -> None:
-    with pytest.raises(ValidationError, match="reference a finding or a citation"):
+    with pytest.raises(ValidationError, match="reference a finding, citation or change"):
         ReportSentence(text="The institution is compliant.")
     assert ReportSentence(text="See finding.", finding_ids=["f1"]).finding_ids == ["f1"]
 
