@@ -1,17 +1,19 @@
 # Evaluation assets
 
-Keep versioned synthetic datasets and gold labels here. Never place real customer or confidential institutional documents in this directory.
+See `docs/EVALUATION_PLAN.md` for metrics and gates.
 
-Recommended layout:
 ```text
 evals/
   datasets/
-    policy_qa_v1.jsonl
-    policy_qa_gold_v1.jsonl
-    extraction_packs_v1/
+    reg_qa.v1.{dev,test}.jsonl            # schema: dataset_schema.json
+    reg_qa_adversarial.v1.jsonl
+    obligations.v1/                        # gold obligations per provision
+    gap_cases.v1/                          # planted-gap labels per synthetic policy
+    change_cases.v1/                       # gold provision and obligation changes per version pair
+    routing.v1.jsonl
   reports/
-    YYYY-MM-DD_experiment_name.md
+    YYYY-MM-DD_<suite>_<config>.md / .json # written by `make eval`; committed baselines
   dataset_schema.json
 ```
 
-Separate development and held-out test sets. Record hashes and dataset versions in every report.
+Rules: keep dev and test separate, never tune on test, record dataset sha256 in every report, and quote only measured results.

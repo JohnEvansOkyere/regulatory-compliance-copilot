@@ -1,6 +1,13 @@
 # Data directory
 
-- `samples/`: synthetic policy and loan-pack source files used in demos.
-- `synthetic/`: generated fixtures, OCR noise variants, and ground-truth labels.
+| Path | Contents | In git? |
+|---|---|---|
+| `corpus/manifest.yaml` | Curated list of public regulatory instruments and versions (metadata from official sources only) | yes |
+| `corpus/files/` | Downloaded originals, re-fetchable by `scripts/fetch_corpus.py` and hash-verified | no |
+| `synthetic_policies/` | Internal policies of **fictional** institutions, with planted gaps (ground truth in `evals/datasets/`) | yes |
+| `synthetic/` | Generated scratch fixtures | no |
 
-Do not store real customer documents, real identity data, confidential bank policies, API keys, or production exports here. All names, IDs, account numbers, addresses, and employers must be fictional and clearly marked as synthetic.
+CI never depends on downloads. It uses `tests/fixtures/synthetic_regulator/` (a fictional regulator).
+
+Never store real institution policies, customer data, credentials, or confidential documents here. Fictional
+institutions must be clearly marked, e.g. "Akoma Microfinance Ltd (fictional)".

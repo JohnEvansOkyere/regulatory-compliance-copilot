@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: make lint
+      - run: make typecheck
+      - run: uv run pytest -m "not integration and not eval" --cov --cov-report=term-missing
+
+  integration:
+    runs-on: ubuntu-latest
+    needs: check
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: financial_docs
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d financial_docs"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/financial_docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # Exit code 5 = no tests collected; allowed until M1 adds integration tests.
+      - run: uv run pytest -m integration || [ $? -eq 5 ]
+
+  # From M5 onward: uncomment to gate merges on eval hard gates (docs/EVALUATION_PLAN.md).
+  # eval:
+  #   runs-on: ubuntu-latest
+  #   needs: check
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: astral-sh/setup-uv@v6
+  #     - run: uv sync --locked
+  #     - run: make eval

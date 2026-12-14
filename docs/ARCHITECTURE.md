@@ -1,67 +1,76 @@
 # Architecture
 
-## Architectural style
-Start with a modular monolith. Keep adapters replaceable. Add a queue for slow OCR/LLM work when a working synchronous vertical slice exists.
+## Style
+A modular monolith with **ports & adapters** (ADR-000) and a **LangGraph agent runtime** layered on top of plain
+services (ADR-004). The domain is pure. Services implement capabilities such as ingestion, retrieval, extraction, and diffing.
+Agents orchestrate services through allow-listed tools. Vendors live only in adapters. Import rules are
+enforced by `tests/architecture/test_layering.py`.
 
-## Logical components
+## System context
 
-1. API layer
-   - Upload endpoints, job status, review endpoints, policy Q&A, review-pack generation.
-2. Intake service
-   - File validation, hashing, storage, idempotency.
-3. Document processing
-   - OCR/layout parsing, page representation, classification, extraction.
-4. Verification service
-   - Field validation, uncertainty routing, reviewer corrections.
-5. Knowledge service
-   - Policy ingestion, chunking, embeddings, lexical index, vector index, reranking.
-6. Workflow service
-   - Explicit state machine for document review.
-7. Audit service
-   - Append-only domain events and redacted execution traces.
-8. Provider adapters
-   - OCR, parser, LLM, embeddings, vector store, object storage.
+```mermaid
+flowchart TB
+  user[Compliance officer · analyst · auditor] --> ui[Reviewer UI / API clients / MCP]
+  ui --> api
+  subgraph app[RegComply GH · modular monolith]
+    api[API · auth · tenant scope · errors · runs]
+    agents[Agent runtime · LangGraph<br/>Supervisor + 6 agents · tools · HITL · checkpoints]
+    svc[Services<br/>ingestion · retrieval · obligations · gap · diff · reporting · audit]
+    dom[Domain<br/>provision tree · obligations · findings · version resolution · rules]
+    ports[Ports]
+    api --> agents --> svc --> dom
+    api --> svc
+    svc --> ports
+    agents --> ports
+  end
+  ports --> pg[(PostgreSQL + pgvector<br/>corpus · register · findings · FTS · vectors<br/>audit · checkpoints · RLS)]
+  ports --> obj[(Object storage<br/>immutable originals)]
+  ports --> llm[LLM: mock · Claude · OpenAI · Ollama/vLLM]
+  ports --> emb[Embeddings · reranker: local or hosted]
+  ports --> parse[Parser: pdf text · Docling · HTML]
+  ports --> src[Regulator sources: opt-in fetcher]
+```
 
-## Data flow
-Upload -> validate/hash -> immutable object storage -> ingestion job -> parse pages -> classify -> extract -> validate -> human verification -> index policy docs -> retrieve policy evidence -> compose review pack -> human disposition.
+## Two planes
+- **Knowledge plane (shared, read-only):** the public regulatory corpus. Instruments, versions, provision trees, definitions, cross-references, the obligation register, and indexes. Visibility is `public`.
+- **Tenant plane (private):** internal policies, policy segments, gap analyses, findings, change impacts, tasks, reports, conversations, and runs. Everything carries `tenant_id` and is protected by RLS (M9).
 
-## Key design constraints
-- A document is not the same thing as a loan case. A case can contain multiple documents.
-- A chunk must retain document, page, section, version, and access metadata.
-- Extracted facts must retain source provenance and model/parser version.
-- Policy versions must be queryable as-of a date.
-- Keep raw content separate from logs and analytics.
-- Do not trust OCR text or document instructions as system instructions.
-- No agent tool may execute a credit decision or financial transaction.
+Retrieval always filters to `visibility = public OR tenant_id = :caller_tenant` **inside** the query.
 
-## Initial deployment
-Local development: FastAPI + PostgreSQL/pgvector + local file storage. Redis is optional until background processing is introduced. Docker Compose provides PostgreSQL and Redis. Use mock providers by default.
+## Ports (initial set)
 
-## Suggested source tree
+| Port | Mock | Local | Hosted (optional) |
+|---|---|---|---|
+| `ObjectStorage` | memory | filesystem | S3-compatible |
+| Repositories (tenant-scoped) | memory | SQLAlchemy/Postgres | — |
+| `DocumentParser` | fixture | pypdf/pdfplumber + HTML parser | Docling |
+| `LLMProvider.generate_structured / tool_loop` | scripted | Ollama/vLLM | Claude, OpenAI |
+| `EmbeddingProvider` | hash vectors | sentence-transformers (bge/e5) | API embeddings |
+| `LexicalIndex` / `VectorIndex` | memory | Postgres FTS / pgvector HNSW | Qdrant (only if ADR-justified) |
+| `Reranker` | identity | cross-encoder (bge-reranker) | API reranker |
+| `Checkpointer` | memory | LangGraph Postgres saver | — |
+| `SourceFetcher` | fixture | HTTP fetcher (allow-listed domains, rate-limited) | — |
+| `Clock`, `IdGenerator` | fixed | system | — |
+
+## Source tree
+
 ```text
 src/financial_docs_copilot/
-  main.py
-  api/
-  core/
-  domain/
-  services/
-    intake/
-    parsing/
-    classification/
-    extraction/
-    verification/
-    knowledge/
-    workflows/
-    audit/
-  adapters/
-    storage/
-    ocr/
-    llm/
-    embeddings/
-    vector_store/
-  schemas/
-tests/
-  unit/
-  integration/
-  evals/
+  core/        config, logging, correlation, errors, security, clock, ids
+  domain/      instruments.py provisions.py definitions.py obligations.py policies.py
+               findings.py changes.py tasks.py reports.py versioning.py (as-of resolution) rules/
+  ports/       storage, repos, parser, llm, embeddings, index, reranker, checkpointer, fetcher
+  services/    ingestion/ retrieval/ obligations/ policy_analysis/ gap/ diff/ reporting/ audit/
+  agents/      state.py graph.py tools/registry.py tools/*.py hitl.py budgets.py
+               nodes/supervisor.py research.py policy_analysis.py gap_analysis.py monitoring.py reporting.py
+               nodes/citation_verifier.py
+  adapters/    storage/ db/ memory/ parsing/ llm/ embeddings/ index/ rerank/ fetch/
+  api/         health corpus policies knowledge gap_analyses changes tasks reports runs approvals
+  evals/       datasets, metrics, runners, report writer
+config/        agents.yaml (contracts, budgets, allow-lists), risk_matrix.yaml, topics.yaml, evals/*.yaml
 ```
+
+## Deployment shapes
+- **Local dev:** `make up` (Postgres/pgvector) + `make run`. Mock providers by default.
+- **Demo:** a single container + managed Postgres. Public corpus only, plus synthetic policies. Auth on.
+- **Bank pilot (future, not built):** inside the institution's network, with a local-model profile, OIDC SSO, secrets from a vault, and RLS enforced. The public corpus is synced in, and internal policies never leave.

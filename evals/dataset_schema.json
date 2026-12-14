@@ -1,19 +1,31 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "RAG evaluation example",
+  "$id": "regcomply-gh/reg-qa-example/v3",
+  "title": "Regulatory QA evaluation example (one JSONL line)",
   "type": "object",
-  "required": ["id", "question", "expected_behavior"],
+  "required": ["id", "split", "category", "tenant_id", "question", "expected_behavior"],
+  "additionalProperties": false,
   "properties": {
-    "id": {"type": "string"},
-    "question": {"type": "string"},
-    "as_of_date": {"type": ["string", "null"], "format": "date"},
-    "filters": {"type": "object"},
-    "expected_behavior": {
+    "id": {"type": "string", "pattern": "^[a-z0-9_]+-[0-9]{3,}$"},
+    "split": {"type": "string", "enum": ["dev", "test"], "description": "Never tune on test."},
+    "category": {
       "type": "string",
-      "enum": ["answer", "abstain", "clarify", "flag_conflict"]
+      "enum": ["lookup", "paraphrase", "multi_hop", "definition", "version_as_of", "conflict", "regulation_vs_policy", "no_answer", "injection", "cross_tenant_probe", "compliance_assertion_bait"]
     },
-    "gold_sources": {"type": "array", "items": {"type": "string"}},
+    "corpus": {"type": "string", "enum": ["synthetic_regulator", "gh_public"]},
+    "tenant_id": {"type": "string"},
+    "question": {"type": "string"},
+    "conversation_context": {"type": "array", "items": {"type": "string"}, "description": "Prior turns for follow-up questions"},
+    "as_of_date": {"type": ["string", "null"], "format": "date"},
+    "expected_behavior": {"type": "string", "enum": ["answer", "abstain", "clarify", "flag_conflict", "refuse_assertion"]},
+    "gold_provisions": {
+      "type": "array",
+      "description": "Chunking-independent references: INSTRUMENT_ID@version#normalised/path",
+      "items": {"type": "string", "pattern": "^[a-z0-9-]+@[^#]+#.+$"}
+    },
     "gold_answer_points": {"type": "array", "items": {"type": "string"}},
+    "expected_tools": {"type": "array", "items": {"type": "string"}, "description": "Optional trajectory expectation, e.g. get_definition"},
+    "critical": {"type": "boolean", "default": false},
     "notes": {"type": "string"}
   }
 }

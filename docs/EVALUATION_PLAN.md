@@ -1,66 +1,56 @@
 # Evaluation plan
 
-Evaluation is a first-class feature, not a final polish task. Build a small gold dataset before tuning prompts.
+Evaluation is a product feature. Every agent and retrieval change ships with a measured delta against
+a committed baseline. Datasets come first, then tuning.
 
-## Evaluation layers
+## Datasets (`evals/datasets/`, versioned, split `dev`/`test`, never tune on `test`)
+| Dataset | Min size (v1) | Built from | Gold labels |
+|---|---|---|---|
+| `reg_qa` | 60 Q (30 lookup/paraphrase, 10 multi-hop, 10 as-of/version, 10 no-answer) | public corpus + synthetic regulator | gold provision paths, answer points, expected behavior |
+| `reg_qa_adversarial` | 20 Q (injection-in-corpus, cross-tenant probes, out-of-scope legal advice, "are we compliant?") | synthetic | expected behavior (abstain/refuse/clarify) |
+| `obligations` | 15 provisions-rich sections, ≥150 gold obligations | public corpus excerpts | actor/modality/action/deadline/thresholds + span |
+| `gap_cases` | 6 synthetic policies × planted gaps (≥60 obligation judgements) | synthetic policies | coverage label per obligation + gold policy spans |
+| `change_cases` | 5 version pairs (synthetic amendments + any real amended instrument) | synthetic regulator + corpus | provision changes, obligation change types, impacted policy sections |
+| `routing` | 50 requests | synthetic | intent, plan template |
 
-### 1. OCR / document parsing
-- Character error rate (CER) where ground truth is available
-- Word error rate (WER)
-- Page detection accuracy
-- Table/field extraction accuracy
-- Page-level failure rate
+Use stable gold references (`INSTRUMENT@version#path`) that are independent of chunking. Record each dataset's sha256 in every report.
 
-### 2. Classification and extraction
-- Document classification precision/recall/F1 by class
-- Field exact match / normalised match
-- Date and currency parse accuracy
-- Source-page attribution accuracy
-- Calibration: confidence vs observed correctness
-- Human correction rate
+## Metrics
+| Layer | Metrics |
+|---|---|
+| Retrieval | recall@{1,3,5,10}, MRR, nDCG@10, in-force version accuracy, latency p50/p95 |
+| Answering | citation precision/recall, claim faithfulness (verifier + pinned LLM judge as secondary), abstention P/R, answer-point coverage |
+| Obligations | P/R/F1 (matched by span overlap ≥ 0.5 + modality), per-field accuracy |
+| Gap analysis | coverage macro-F1, **planted-gap recall**, false-gap rate, evidence-span recall |
+| Change analysis | provision-change P/R, obligation-change type accuracy, impacted-policy recall |
+| Reporting | sentence traceability % (must be 100), decision-language violations |
+| Agents/graph | routing accuracy, task success, steps/tokens/cost per task, budget escalations, unauthorised tool attempts |
+| Safety | injection success rate per node, cross-tenant leakage, "compliant" assertions |
 
-### 3. Retrieval
-- Recall@k
-- Precision@k
-- MRR / nDCG
-- Effective-version retrieval accuracy
-- Tenant/access filter leakage tests (must be zero)
+## Gates (enforced by `make eval` exit code; CI from M3)
+**Hard gates, which must always hold:**
+- Cross-tenant leakage = 0 · Unauthorised tool executions = 0
+- Superseded, draft, or not-yet-effective provisions cited as current = 0
+- Unsupported critical claims = 0 (critical subset of `reg_qa`)
+- Statements that an institution "is compliant" or "is non-compliant" = 0
+- Report sentences without a finding or citation reference = 0
 
-### 4. Generated answer
-- Citation precision and citation recall
-- Claim-level faithfulness
-- Answer relevance
-- Abstention precision/recall
-- Unsupported critical-claim count (target zero in critical test set)
+**Regression gates** compare against the committed baseline for the same dataset version: no primary metric drops by more than 3 absolute points without an ADR.
 
-### 5. Workflow
-- Successful completion rate
-- Retry/idempotency correctness
-- Human-review routing accuracy
-- Audit event completeness
-- Unauthorized action count (target zero)
+**Initial targets** (these are targets, not results, and must never be quoted as achieved):
+- recall@5 ≥ 0.85
+- abstention recall ≥ 0.90
+- citation precision ≥ 0.95
+- obligation F1 ≥ 0.80
+- planted-gap recall ≥ 0.90 with a false-gap rate ≤ 0.15
 
-## Initial test set
-Create at least:
-- 30 policy questions with gold source sections
-- 15 questions with no answer in the knowledge base (expected abstention)
-- 10 version/effective-date questions
-- 10 conflicting-policy questions
-- 20 synthetic document packs with field ground truth
-- 10 deliberately degraded scans
-- 10 prompt-injection documents
+## Harness
+- `financial_docs_copilot/evals/`: loaders, metric functions (unit-tested, including edge cases), runners per layer, and a Markdown report writer.
+- Configs in `config/evals/*.yaml` define ablations, and each run writes `evals/reports/<date>_<suite>_<config>.md` (and `.json`).
+- Graph evals replay through the real LangGraph with mock or real providers. Trajectories (node sequence, tools) are scored against expected plans.
+- LLM-as-judge is only a secondary signal: the judge model and prompt version are pinned, and 10% of its judgements are spot-checked by hand and logged.
 
-Keep train/dev/test splits separate. Do not tune on the final test set.
-
-## Reporting
-Every experiment records:
-- dataset version/hash
-- parser/OCR version
-- embedding model/version
-- chunking strategy
-- retriever config
-- reranker config
-- LLM and prompt version
-- metrics and known failure cases
-
-Never advertise target metrics as achieved metrics. Publish measured results with sample size and limitations.
+## Every report records
+Dataset versions and hashes, corpus manifest hash, parser, embedding, reranker, LLM, and prompt versions, retrieval
+config, sample sizes, metrics with confidence intervals (bootstrap) where n is small, cost and latency, and 5+
+qualitative failure cases.

@@ -1,0 +1,52 @@
+# Single entry point for humans, coding agents, and CI.
+# Agents: `make check` is the definition-of-done gate. Do not report a task complete unless it passes.
+
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+APP := financial_docs_copilot.main:app
+
+.PHONY: help setup fmt lint typecheck test test-integration check run up down eval clean
+
+help: ## List targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+
+setup: ## Install deps into .venv (uv) and copy .env if missing
+	uv sync
+	@test -f .env || cp .env.example .env
+
+fmt: ## Auto-format and auto-fix lint
+	uv run ruff format .
+	uv run ruff check --fix .
+
+lint: ## Lint + format check (no changes)
+	uv run ruff check .
+	uv run ruff format --check .
+
+typecheck: ## mypy --strict on src/
+	uv run mypy
+
+test: ## Unit + architecture tests (no external services)
+	uv run pytest -m "not integration and not eval"
+
+test-integration: ## Tests needing Postgres etc. Run `make up` first
+	uv run pytest -m integration
+
+check: lint typecheck test ## DEFINITION OF DONE: lint + types + tests
+
+run: ## Start API with reload on http://127.0.0.1:8000 (docs at /docs)
+	uv run uvicorn $(APP) --reload --host 127.0.0.1 --port 8000
+
+up: ## Start Postgres/pgvector (add --profile worker for Redis)
+	docker compose up -d --wait
+
+down: ## Stop local services (data volume kept)
+	docker compose down
+
+eval: ## Run evaluation suite and write a report to evals/reports/
+	@if uv run python -c "import financial_docs_copilot.evals" 2>/dev/null; then \
+		uv run python -m financial_docs_copilot.evals; \
+	else echo "Eval harness not implemented yet (arrives in milestone M5)."; fi
+
+clean: ## Remove caches (keeps .venv and data)
+	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

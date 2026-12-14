@@ -1,117 +1,84 @@
-# Financial Document Intelligence & Loan Operations Copilot
+# RegComply GH: Regulatory Compliance Copilot
 
-A portfolio-grade RAG and agentic AI engineering project for exploring how a Ghanaian savings & loans company, microfinance institution, or rural bank could turn paper-heavy loan operations into searchable, structured, evidence-backed workflows.
+**A multi-agent, evidence-grounded RAG system that helps compliance teams at Ghanaian banks, fintechs, and
+microfinance institutions know what the rules require, find where their policies fall short, and act on
+regulatory change.** Every finding cites the exact clause, and every decision stays with a human.
 
-> **Build principle:** This is an engineering demonstrator, not a production banking system. Use synthetic or public documents only. Never upload real customer records, identity documents, account details, or confidential institutional policies to this project.
+> ⚠️ Demonstrator built on public regulatory texts and **synthetic** internal policies. Not legal advice, not a
+> compliance certification, and not production software. See [limitations](#limitations).
 
-## Product thesis
+![status](https://img.shields.io/badge/status-M0-yellow) ![python](https://img.shields.io/badge/python-3.12-blue) ![agents](https://img.shields.io/badge/agents-LangGraph-purple) ![evals](https://img.shields.io/badge/evals-gated%20in%20CI-green)
 
-Staff receive paper loan applications and supporting documents. The system digitises and classifies those documents, extracts structured information, checks completeness, retrieves relevant policy evidence, and prepares a traceable review pack for a human loan officer.
+## Three modules
+| | Module | What a compliance officer gets |
+|---|---|---|
+| A | **Regulatory Knowledge Assistant** | Answers resolved *as of a date*, with clause-level verified citations, amendment chains, abstention when evidence is thin, and conflict flags |
+| B | **Policy Gap Analyzer** | Upload a policy and get a per-obligation coverage matrix (covered / partial / missing / unclear) with evidence from both sides, suggested risk, and suggested action, each finding reviewed by a human |
+| C | **Regulatory Change Analyzer** | Two versions of a directive → changed obligations (new / tightened / relaxed), affected policy sections, and remediation tasks drafted for approval |
 
-It must not autonomously approve, decline, price, or disburse loans.
+## Architecture
 
-## What makes this a serious RAG project?
-
-- OCR and layout-aware document ingestion, including imperfect scans.
-- Document classification and schema-constrained extraction.
-- Hybrid retrieval (keyword + dense vector), metadata filtering, reranking, and parent/child retrieval.
-- Citation-grounded answers with source spans and page references.
-- Version-aware policy retrieval and conflict handling.
-- Workflow orchestration with explicit state, retries, and human approval gates.
-- Evaluation datasets for retrieval, extraction, citations, groundedness, and workflow reliability.
-- Security controls, audit events, observability, and reproducible experiments.
-
-## Initial scope (MVP)
-
-1. Ingest PDF/image files through an API and local demo interface.
-2. OCR and extract text with page-level provenance.
-3. Classify documents into a small, configurable taxonomy.
-4. Extract fields from a **synthetic** loan application into validated JSON.
-5. Detect missing/low-confidence fields and request human verification.
-6. Ingest sample lending policies and retrieve relevant clauses.
-7. Generate a preliminary evidence-backed review pack.
-8. Show source document, page, extracted value, confidence, and policy citation.
-9. Record human review outcomes and an append-only audit trail.
-
-Out of scope for MVP:
-- Live core-banking integrations.
-- Real customer data or production deployment.
-- Credit scoring or automated credit decisions.
-- AML transaction monitoring or fraud detection.
-- Automatic customer communications, approvals, or disbursements.
-- Claims of regulatory compliance or production readiness.
-
-## Suggested stack
-
-Choose stable versions at implementation time and record them in lockfiles.
-
-- Python 3.12+
-- FastAPI + Pydantic
-- PostgreSQL with pgvector (or Qdrant if justified)
-- Redis + Celery/RQ only when asynchronous workload requires it
-- Docling or another layout-aware parser; OCR fallback such as Tesseract/PaddleOCR
-- Sentence-transformers or a configurable embedding API
-- BM25 keyword retrieval + dense retrieval + reranker
-- LangGraph only where explicit stateful multi-step orchestration adds value
-- pytest, Ruff, mypy/pyright, Docker Compose
-- Minimal frontend (Next.js) only after the backend pipeline works
-
-Do not add infrastructure merely to make the architecture look sophisticated. Start with a modular monolith and clear interfaces.
-
-## Repository map
-
-```text
-.
-├── AGENTS.md
-├── CLAUDE.md
-├── README.md
-├── .env.example
-├── pyproject.toml
-├── docker-compose.yml
-├── docs/
-│   ├── PRODUCT_BRIEF.md
-│   ├── REQUIREMENTS.md
-│   ├── ARCHITECTURE.md
-│   ├── DATA_MODEL.md
-│   ├── RAG_DESIGN.md
-│   ├── DOCUMENT_INGESTION.md
-│   ├── AGENT_WORKFLOWS.md
-│   ├── SECURITY_AND_PRIVACY.md
-│   ├── EVALUATION_PLAN.md
-│   ├── API_CONTRACTS.md
-│   ├── IMPLEMENTATION_ROADMAP.md
-│   ├── DECISIONS.md
-│   └── ACCEPTANCE_CRITERIA.md
-├── prompts/
-│   ├── MASTER_BUILD_PROMPT.md
-│   ├── CLAUDE_START_PROMPT.md
-│   └── CODEX_START_PROMPT.md
-├── evals/
-│   ├── README.md
-│   └── dataset_schema.json
-├── data/
-│   ├── README.md
-│   ├── samples/
-│   └── synthetic/
-└── src/
-    └── financial_docs_copilot/
+```mermaid
+flowchart TB
+  START((request)) --> SUP{Supervisor}
+  SUP -->|question| RRA[Regulatory Research Agent<br/>corrective · multi-hop · tool use]
+  RRA --> CV[[Citation verifier]] --> SUP
+  SUP -->|policy| PAA[Policy Analysis Agent] --> GAA[Gap Analysis Agent<br/>fan-out per obligation]
+  GAA --> H1{{Human review}} --> SUP
+  SUP -->|new version| RMA[Regulatory Monitoring Agent] --> H2{{Approve tasks}} --> SUP
+  SUP --> REP[Reporting Agent] --> H3{{Approve publication}} --> END((done))
 ```
 
-## How to start
+- **Six agents on a LangGraph state graph:** typed shared state, allow-listed tools with tenant scope injected (never chosen by the LLM), per-agent budgets, human-in-the-loop interrupts on every state change, and durable Postgres checkpoints. → [Agentic design](docs/AGENTIC_DESIGN.md)
+- **Time-aware hybrid RAG:** a provision-tree ingestion pipeline, contextual retrieval units, FTS + pgvector, RRF, cross-encoder reranking, definition and cross-reference expansion, and deterministic in-force resolution. → [RAG design](docs/RAG_DESIGN.md)
+- **Obligation register:** atomic, cited, human-verified "shall" requirements with lineage across versions. This is the unit gap and change analysis run on.
+- **Ports & adapters:** Claude, OpenAI, or fully local models (Ollama/vLLM). On-prem capable. → [Architecture](docs/ARCHITECTURE.md)
 
-1. Create a Git repository and extract this starter pack into its root.
-2. Open the repository in Claude Code or Codex.
-3. Give the agent the relevant start prompt in `prompts/`.
-4. Ask it to inspect `AGENTS.md`, `CLAUDE.md`, and the docs before editing.
-5. Build in milestones. Do not ask it to generate the entire application in one pass.
-6. Commit after each accepted milestone and keep `docs/DECISIONS.md` updated.
+## Engineering signals
+| Concern | How it's handled |
+|---|---|
+| Hallucinated citations | Quote ⊂ provision verification, done deterministically. Unverifiable claims are dropped, and the system abstains |
+| Outdated regulation | Status, effective dates, and amendment chains resolved in code and filtered inside the query |
+| Agent overreach | Read/draft-only tools, allow-lists, and HITL interrupts. The system never asserts "compliant" (eval hard gate) |
+| Multi-tenancy | Scope injected from the principal + Postgres Row-Level Security, tested with deliberate leaks |
+| Prompt injection | A red-team eval suite across nodes, with hard gates in CI |
+| Auditability | Every run traced (steps, tools, model/prompt versions, tokens, cost), and an append-only audit trail |
+| Measurement | Ablation reports for retrieval, answers, obligations, gaps, and changes, with CI gates on regressions |
 
-## Definition of a good demo
+## Results
+Measured results are published only once a committed report exists in [`evals/reports/`](evals/reports/) (consolidated in `docs/BENCHMARK.md` at M10).
+There are none yet, by design.
 
-A reviewer can upload a deliberately imperfect synthetic loan pack, see what OCR extracted, correct uncertain fields, ask a policy question, inspect citations down to page/section, and generate a review pack that clearly distinguishes:
-- extracted facts,
-- missing information,
-- policy evidence,
-- model-generated interpretation,
-- unresolved questions,
-- and human decisions.
+## Status
+See [docs/PROGRESS.md](docs/PROGRESS.md) and the [milestone plan](docs/milestones/README.md) (M0 → M10).
+
+## Quickstart
+Requires [uv](https://docs.astral.sh/uv/) and Docker.
+```bash
+make setup    # deps + .env
+make check    # lint + types + tests (definition of done)
+make up       # Postgres + pgvector
+make run      # API → http://127.0.0.1:8000/docs (from M0)
+```
+
+## Built with coding agents, deliberately
+Spec-driven development with AI coding agents:
+- [`AGENTS.md`](AGENTS.md) holds the protocol, commands, and 17 numbered invariants.
+- [`docs/milestones/`](docs/milestones/README.md) holds specs with acceptance tests.
+- [`docs/PROGRESS.md`](docs/PROGRESS.md) holds state between sessions.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) holds the ADRs.
+- `tests/architecture/` holds executable layering rules.
+- `.claude/` holds slash commands and independent security and RAG-eval reviewer subagents.
+
+Kickoff: [`docs/agents/KICKOFF_PROMPT.md`](docs/agents/KICKOFF_PROMPT.md).
+
+## Docs
+[Product brief](docs/PRODUCT_BRIEF.md) · [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) ·
+[API](docs/API_CONTRACTS.md) · [Evaluation plan](docs/EVALUATION_PLAN.md) · [Threat model](docs/THREAT_MODEL.md) ·
+[Security](docs/SECURITY_AND_PRIVACY.md) · [Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+
+## Limitations
+- Not legal advice. It doesn't certify compliance, and outputs are suggestions for qualified reviewers.
+- Regulatory metadata (status, effective dates) is only as accurate as the curated manifest.
+- No customer PII. Internal policies in this repo are fictional.
+- Production use would need an institution-specific security, privacy, and model-risk assessment.

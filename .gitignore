@@ -1,0 +1,39 @@
+# Python / tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime artefacts (uploaded originals, derived files, local DB dumps)
+var/
+storage/
+*.sqlite3
+
+# Generated synthetic data is reproducible from scripts; commit only small curated fixtures
+data/synthetic/*
+!data/synthetic/.gitkeep
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Downloaded regulatory originals (re-fetchable via manifest; never redistributed)
+data/corpus/files/

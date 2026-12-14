@@ -1,0 +1,331 @@
+# Regulatory corpus manifest: the source of truth for what the system treats as law/regulation.
+#
+# RULES (INV-02, INV-04):
+#  - Values come from the official document itself. News/search results may only be used as leads, and any
+#    value taken from them is marked in `unverified` until confirmed from an official source.
+#  - `verified: false` on every entry until the project owner has checked it against the source document.
+#    M2 ingestion must refuse to treat unverified entries as in force (they are ingested as `needs_review`).
+#  - Only official domains are allowed as sources. Mirrors/aggregators are never sources.
+#  - Downloaded files live in data/corpus/files/<id>/original.pdf (git-ignored), pinned by sha256.
+#  - Dates: ISO YYYY-MM-DD only when the document states the day. Otherwise null + `*_text` with the exact wording.
+#    `resolve_in_force` must route null/imprecise dates to human review, never guess a day.
+#
+# Drafted 2026-12-14 by Claude Code from the downloaded documents; owner verification pending.
+
+schema_version: 1
+
+instruments:
+
+  # ───────────────────────────── Statutes ─────────────────────────────
+  - id: gh-act-930
+    issuer: Parliament of Ghana
+    administered_by: Bank of Ghana
+    instrument_type: act
+    title: "Banks and Specialised Deposit-Taking Institutions Act, 2016 (Act 930)"
+    reference_no: "Act 930"
+    jurisdiction: GH
+    topic_tags: [licensing, prudential, governance, banking]
+    versions:
+      - version_label: "2016"
+        status: in_force
+        verified: false
+        assented_on: 2016-09-14          # doc: "DATE OF ASSENT: 14th September, 2016."
+        effective_from: null
+        effective_from_text: "Not stated in extracted text; commencement to confirm"
+        source_url: "https://www.bog.gov.gh/wp-content/uploads/2019/09/BANKS-AND-SPECIALISED-DEPOSIT-ACT-2016.pdf"
+        allowed_domain: www.bog.gov.gh
+        local_path: data/corpus/files/act-930-banks-sdi-2016/original.pdf
+        sha256: 35da5f9d7b641f9d32cf798fa8323392642f6166d33ed63f94601e95c89e8ae1
+        pages: 138
+        text_layer: full
+        reuse_terms: unverified
+        relations:
+          - type: revokes
+            target: "gh-act-738@2007"     # doc s.157(1)(b): "Banking (Amendment) Act, 2007 (Act 738)" repealed
+            evidence: "s.157(1)(b)"
+        unverified:
+          - "s.157(1)(a) presumably repeals the Banking Act, 2004 (Act 673); item (a) was lost in text extraction"
+          - "Later amendments to Act 930 (if any) not yet checked"
+
+  - id: gh-act-749
+    issuer: Parliament of Ghana
+    instrument_type: act
+    title: "Anti-Money Laundering Act, 2008 (Act 749)"
+    reference_no: "Act 749"
+    jurisdiction: GH
+    topic_tags: [aml_cft, fic]
+    versions:
+      - version_label: "2008"
+        status: revoked
+        verified: false
+        assented_on: 2008-01-22          # doc: "DATE OF ASSENT: 22nd January, 2008"
+        effective_from: null
+        effective_to: null
+        source_url: "https://fic.gov.gh/assets/publications/AML-Act-2008-Act-749.pdf"
+        allowed_domain: fic.gov.gh
+        local_path: data/corpus/files/act-749-aml-2008/original.pdf
+        sha256: 36006afe3a0c8bf3006bfe75f90692bd3513ee10f27a50038c34cad47603c01b
+        pages: 30
+        text_layer: full
+        reuse_terms: unverified
+        unverified:
+          - "Status 'revoked': repeal by Act 1044 reported by search results; confirm from Act 1044's repeal section (needs OCR)"
+          - "Amended by Act 874 (2014) per references in the 2025 forex guideline; amendment text not in corpus"
+
+  - id: gh-act-1044
+    issuer: Parliament of Ghana
+    instrument_type: act
+    title: "Anti-Money Laundering Act, 2020 (Act 1044)"
+    reference_no: "Act 1044"
+    jurisdiction: GH
+    topic_tags: [aml_cft, kyc, cdd, reporting, fic]
+    versions:
+      - version_label: "2020"
+        status: in_force
+        verified: false
+        assented_on: null
+        assented_on_text: "29 December 2020 per search results; confirm from document"
+        effective_from: null
+        source_url: "https://fic.gov.gh/assets/publications/AML%20ACT%202020%20(ACT%201044).pdf"
+        allowed_domain: fic.gov.gh
+        local_path: data/corpus/files/act-1044-aml-2020/original.pdf
+        sha256: a2e682277e9b6cfe5fcb5bc29f1e6621078bf3480f555e1f79c1e1dfea40002d
+        pages: 60
+        text_layer: none                 # image-only scan: requires OCR (M2 fallback path)
+        reuse_terms: unverified
+        relations:
+          - type: revokes
+            target: "gh-act-749@2008"
+            evidence: null
+        unverified:
+          - "Entire document is a scan; all metadata and the repeal relation need OCR + owner check"
+
+  # ───────────────────────────── AML/CFT guidelines (BoG + FIC) ─────────────────────────────
+  - id: bog-fic-aml-cft-guideline-banks-nbfi
+    issuer: Bank of Ghana and Financial Intelligence Centre
+    instrument_type: guideline
+    title: "AML/CFT&P Guideline for Banks and Non-Bank Financial Institutions in Ghana"
+    reference_no: null
+    jurisdiction: GH
+    topic_tags: [aml_cft, kyc, cdd, edd, pep, reporting]
+    versions:
+      - version_label: "July 2018"
+        status: superseded               # provisional, see unverified
+        verified: false
+        published_text: "JULY, 2018"      # doc cover
+        effective_from: null
+        source_url: "https://www.bog.gov.gh/wp-content/uploads/2019/09/Revised-AML-CFT-Guideline-AS-AMENDED-Final.pdf"
+        allowed_domain: www.bog.gov.gh
+        local_path: data/corpus/files/bog-aml-cft-guideline-2018/original.pdf
+        sha256: 61021a68b9b89a8d16567fbc8a10fa7fa40763caf73e4a8256193a0e9feb2590
+        pages: 121
+        text_layer: full
+        reuse_terms: unverified
+        unverified:
+          - "Search results report a BoG/FIC AML/CFT&P Guideline for Accountable Institutions dated Dec 2022 that likely supersedes this; no official-domain copy found yet (only third-party mirrors, not allowed)"
+          - "BoG's AML/CFT directive page still links this 2018 file; confirm with BoG which is current"
+
+  - id: bog-fic-aml-agency-banking
+    issuer: Bank of Ghana and Financial Intelligence Centre
+    instrument_type: guideline
+    title: "AML/CFT/CPF Agency Banking Guidelines"
+    reference_no: null
+    jurisdiction: GH
+    topic_tags: [aml_cft, agency_banking, kyc, emi, psp, ghana_card]
+    versions:
+      - version_label: "September 2025"
+        status: in_force
+        verified: false
+        published_text: "SEPTEMBER 2025"
+        effective_from: null
+        effective_from_text: "This Guideline shall come into effect from the date of issue."   # doc s.3.0
+        source_url: "https://www.bog.gov.gh/wp-content/uploads/2026/01/AML-CFT-CPF-Agency-Banking-Guideline-2025.pdf"
+        allowed_domain: www.bog.gov.gh
+        local_path: data/corpus/files/bog-aml-agency-banking-2025/original.pdf
+        sha256: b9f2d2a81b42a105747fec7226407ffe30a2091095a06533d08270fd9c581a8c
+        pages: 10
+        text_layer: full
+        reuse_terms: unverified
+        relations:
+          - type: implements
+            target: "gh-act-1044@2020"
+            evidence: "Foreword cites Act 1044 and L.I. 1987"
+          - type: implements
+            target: "gh-act-987@2019"
+            evidence: "Foreword: Act 987 empowers BoG to authorise agency banking"
+        unverified:
+          - "Exact issue date (day) not stated; file uploaded under /2026/01/"
+
+  - id: bog-fic-aml-forex-bureaux
+    issuer: Bank of Ghana and Financial Intelligence Centre
+    instrument_type: guideline
+    title: "AML/CFT/CPF Guideline for Foreign Exchange Bureaux"
+    reference_no: null
+    jurisdiction: GH
+    topic_tags: [aml_cft, forex_bureau, kyc, cdd]
+    versions:
+      - version_label: "September 2025"
+        status: in_force
+        verified: false
+        published_text: "SEPTEMBER, 2025"
+        effective_from: null
+        effective_from_text: "shall come into effect from the date of issue"
+        source_url: "https://www.bog.gov.gh/wp-content/uploads/2026/01/AML-CFT-CPF-Guidelines-for-Foreign-Exchange-Bureaus-2025.pdf"
+        allowed_domain: www.bog.gov.gh
+        local_path: data/corpus/files/bog-aml-forex-bureaus-2025/original.pdf
+        sha256: 1dd3dfd0b3ac31ce649c12b9f4dec2cd1c6d85cb449047413540188b08453932
+        pages: 40
+        text_layer: full
+        reuse_terms: unverified
+        relations:
+          - type: supersedes
+            target: "bog-notice-bg-gov-sec-2025-04@2024"   # doc: "replaces the notice no. BG/GOV/SEC/2025/04 AML/CFT&P Guidelines for Foreign Exchange Bureaux, 2024"
+            evidence: "EFFECTIVE DATE section"
+        unverified:
+          - "Superseded 2024 guideline (notice BG/GOV/SEC/2025/04) not yet in corpus"
+
+  # ───────────────────────────── Ghana Card (identification) ─────────────────────────────
+  - id: bog-notice-ghana-card-2022
+    issuer: Bank of Ghana
+    instrument_type: notice
+    title: "Use of Ghana Card for All Financial Transactions"
+    reference_no: "BG/GOV/SEC/2022/01"
+    jurisdiction: GH
+    topic_tags: [kyc, ghana_card, identification]
+    versions:
+      - version_label: "2022"
+        status: in_force                 # provisional, see unverified
+        verified: false
+        effective_from: 2022-07-01        # doc: "with effect from 1st July, 2022, the Ghana Card shall be the only identification card"
+        source_url: "https://www.bog.gov.gh/wp-content/uploads/2022/01/BOG-Notice-BG-GOV-SEC-2022-01-Notice-on-Use-of-Ghana-Card-for-all-Financial-Transactions-2.pdf"
+        allowed_domain: www.bog.gov.gh
+        local_path: data/corpus/files/bog-ghana-card-notice-2022/original.pdf
+        sha256: 64b3a8fe27e5a700d28c1e14e5bb048e7e758b0f9dca6b41faa93583fc7ff2b1
+        pages: 2
+        text_layer: full
+        reuse_terms: unverified
+        relations:
+          - type: implements
+            target: "gh-act-1044@2020"
+            evidence: "cites s.30 of Act 1044 and L.I. 2111 reg. 7"
+        unverified:
+          - "Whether this notice is itself superseded by the Nov 2025 Supervisory Guidance Note is not stated (the SGN says it replaces the June 2022 SGN)"
+
+  - id: bog-sgn-ghana-card
+    issuer: Bank of Ghana
+    instrument_type: guideline
+    title: "Supervisory Guidance Note on the Use of the Ghana Card for Accountable Institutions"
+    reference_no: null
+    jurisdiction: GH
+    topic_tags: [kyc, ghana_card, identification, onboarding, digital_onboarding]
+    versions:
+      - version_label: "June 2022"
+        status: superseded
+        verified: false
+        source_url: null                 # OWNER ACTION: locate on bog.gov.gh
+        allowed_domain: www.bog.gov.gh
+        sha256: null
+        unverified: ["Existence known only from the Nov 2025 SGN's replacement clause; document not yet obtained"]
+      - version_label: "November 2025"
+        status: in_force
+        verified: false
+        published_text: "NOVEMBER 2025"
+        effective_from: null
+        effective_from_text: "comes into effect from the date of issue"
+        source_url: "https://www.bog.gov.gh/wp-content/uploads/2026/01/SUPERVISORY-GUIDANCE-NOTE-2025-2.pdf"
+        allowed_domain: www.bog.gov.gh
+        local_path: data/corpus/files/bog-ghana-card-sgn-2025/original.pdf
+        sha256: 3be2e15644f9370b61eeed0527a4666e7865587d07945e72f202c8cda3b4c525
+        pages: 19
+        text_layer: full
+        reuse_terms: unverified
+        relations:
+          - type: supersedes
+            target: "bog-sgn-ghana-card@June 2022"   # doc: "replaces the Supervisory Guidance Note on the use of Ghana Card for Accountable Institutions, June 2022"
+            evidence: "EFFECTIVE DATE section"
+        unverified:
+          - "Exact issue date: search results conflict (Oct vs 13 Nov 2025, notice BG/GOV/SEC/2025/36); not stated in extracted text"
+
+  # ───────────────────────────── Cyber security ─────────────────────────────
+  - id: bog-cisd
+    issuer: Bank of Ghana
+    instrument_type: directive
+    title: "Cyber and Information Security Directive"
+    reference_no: null
+    jurisdiction: GH
+    topic_tags: [cyber, information_security, third_party_risk, incident_reporting]
+    versions:
+      - version_label: "October 2018"
+        status: superseded               # per search results only
+        verified: false
+        source_url: null                 # OWNER ACTION: BoG's 2018 page now serves the 2026 PDF; no official copy found
+        allowed_domain: www.bog.gov.gh
+        sha256: null
+        unverified: ["Document not obtained from an official domain; needed for the Change Analyzer version pair"]
+      - version_label: "March 2026"
+        status: in_force
+        verified: false
+        published_text: "MARCH 2026"
+        effective_from: null
+        source_url: "https://www.bog.gov.gh/wp-content/uploads/2020/06/Cyber-Information-Security-Directive-2026.pdf"
+        allowed_domain: www.bog.gov.gh
+        local_path: data/corpus/files/bog-cisd-2026/original.pdf
+        sha256: 53825227466bae8ce293037571ea3b75db319ba3747337c1c6a5117200275249
+        pages: 124
+        text_layer: partial              # cover/front pages image-only; body has text
+        reuse_terms: unverified
+        relations:
+          - type: supersedes
+            target: "bog-cisd@October 2018"
+            evidence: null
+        unverified:
+          - "Supersession of the 2018 directive and the effective date come from news reports only; the extracted text does not state them (may be on image-only front pages: OCR needed)"
+          - "Scope verified from text: applies to institutions under Acts 930, 1032, 774, 987 and others"
+
+  # ───────────────────────────── Data protection ─────────────────────────────
+  - id: dpc-guidelines-demonstrate-compliance
+    issuer: Data Protection Commission
+    instrument_type: guideline
+    title: "Guidelines to Demonstrate Data Protection Compliance"
+    reference_no: null
+    jurisdiction: GH
+    topic_tags: [data_protection, accountability, registration]
+    versions:
+      - version_label: "2025"
+        status: in_force                 # provisional
+        verified: false
+        effective_from: null
+        source_url: "https://dataprotection.org.gh/wp-content/uploads/2025/07/GUIDELINES-TO-DEMONSTRATE-DATA-PROTECTION-COMPLIANCE.pdf"
+        allowed_domain: dataprotection.org.gh
+        local_path: data/corpus/files/dpc-compliance-guidelines/original.pdf
+        sha256: 6e1a1202064f6b8db53e3694bda70bd9f6f5414e726e00c48acb57a46b6ccae4
+        pages: 7
+        text_layer: full
+        reuse_terms: unverified
+        relations:
+          - type: implements
+            target: "gh-act-843@2012"
+            evidence: "Introduction cites Act 843"
+        unverified:
+          - "No date in document; version label inferred from upload path /2025/07/"
+
+# ───────────────────────────── Pending (not yet obtained) ─────────────────────────────
+pending:
+  - id: gh-act-843
+    title: "Data Protection Act, 2012 (Act 843)"
+    reason: "dataprotection.org.gh Act page returned 'under maintenance' (2026-12-14). Retry; GhaLII copy is CC BY-NC (dev only)"
+  - id: gh-act-987
+    title: "Payment Systems and Services Act, 2019 (Act 987)"
+    reason: "Parliament repository is CAPTCHA-protected (not bypassed); no bog.gov.gh copy found. GhaLII copy is CC BY-NC (dev only)"
+  - id: dpc-data-protection-bill-draft
+    title: "Data Protection Bill (draft, consultation)"
+    reason: "Listed on dataprotection.org.gh consultations; page under maintenance. Valuable as a real `draft` test case"
+  - id: bog-fic-aml-cft-p-guideline-2022
+    title: "AML/CFT&P Guideline for Accountable Institutions (Dec 2022)"
+    reason: "Only third-party mirrors found; need official copy"
+  - id: bog-cisd-2018
+    title: "Cyber & Information Security Directive (Oct 2018)"
+    reason: "Official page now serves 2026 version; need official copy of 2018 text for the version pair"
+  - id: bog-sgn-ghana-card-2022-06
+    title: "Supervisory Guidance Note on the Use of the Ghana Card (June 2022)"
+    reason: "Referenced by the Nov 2025 SGN; not yet located"

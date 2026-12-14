@@ -1,37 +1,50 @@
-# Initial API contracts
+# API contracts (v1, proposed; keep OpenAPI as the source of truth once implemented)
 
-These are proposed contracts. Refine them during implementation and keep OpenAPI current.
+## Conventions
+- **Auth:** `Authorization: Bearer <token>` → `Principal(tenant_id, user_id, role)`. Dev tokens are allowed only when `APP_ENV` is development/test, and production uses an OIDC seam. Roles: `viewer < analyst < compliance_officer < admin`.
+- **Tenancy:** other tenants' resources return **404**. Never reveal that they exist.
+- **Idempotency:** `Idempotency-Key` on all POSTs that create runs or ingest files.
+- **Long-running work** returns `202 {run_id}`. Poll `GET /runs/{id}` or stream `GET /runs/{id}/events` (SSE).
+- **Error envelope:**
+```json
+{"error": {"code": "not_found", "message": "Human-readable, no internals", "correlation_id": "…", "details": {}}}
+```
+Codes: `validation_error` 422 · `unauthenticated` 401 · `forbidden` 403 · `not_found` 404 · `conflict` / `idempotency_conflict` 409 · `payload_too_large` 413 · `unsupported_media_type` 415 · `rate_limited` 429 · `budget_exceeded` 422 · `internal_error` 500 · `dependency_unavailable` 503.
 
 ## Health
-- `GET /health` -> service status and dependency status (do not expose secrets).
+`GET /health` (liveness) · `GET /health/ready` (dependency checks, no secrets)
 
-## Documents
-- `POST /api/v1/documents` multipart upload -> `{document_id, ingestion_job_id, status}`
-- `GET /api/v1/documents/{document_id}` -> metadata and current status
-- `GET /api/v1/jobs/{job_id}` -> stage, timestamps, safe error summary
-- `GET /api/v1/documents/{document_id}/pages` -> page text/provenance for authorised reviewer
+## Regulatory corpus (knowledge plane)
+- `POST /api/v1/corpus/sync` (admin): ingest or refresh from the manifest → 202 run
+- `GET /api/v1/instruments?issuer=&type=&status=&as_of=` · `GET /api/v1/instruments/{id}/versions`
+- `GET /api/v1/provisions/{id}` (with ancestors, definitions in scope, and cross-references)
+- `POST /api/v1/search` → ranked evidence with provenance + `retrieval_trace_id` (no generation)
 
-## Cases
-- `POST /api/v1/cases` -> create synthetic review case
-- `POST /api/v1/cases/{case_id}/documents/{document_id}` -> associate document with case
-- `GET /api/v1/cases/{case_id}` -> case summary
+## Module A: Knowledge Assistant
+- `POST /api/v1/conversations` · `POST /api/v1/conversations/{id}/ask` `{question, as_of?, scope?}` → answer contract (`docs/RAG_DESIGN.md` §4), streamed via SSE with `?stream=true`
 
-## Verification
-- `GET /api/v1/cases/{case_id}/fields` -> extracted fields and status
-- `PATCH /api/v1/fields/{field_id}/verification` -> reviewer correction/acceptance with reason
+## Obligation register
+- `GET /api/v1/obligations?instrument=&topic=&status=&as_of=`
+- `POST /api/v1/instrument-versions/{id}/extract-obligations` → 202 run (ends in the `review_obligations` interrupt)
 
-## Knowledge
-- `POST /api/v1/policies` -> ingest sample policy
-- `POST /api/v1/knowledge/query` -> policy answer with citations and abstention metadata
+## Internal policies (tenant plane)
+- `POST /api/v1/policies` (multipart, analyst+) · `GET /api/v1/policies/{id}` · `GET /api/v1/policies/{id}/segments`
 
-## Review
-- `POST /api/v1/cases/{case_id}/review-pack` -> generate draft pack
-- `GET /api/v1/review-packs/{review_pack_id}` -> retrieve pack
-- `POST /api/v1/review-packs/{id}/human-disposition` -> record human disposition and rationale
+## Module B: Gap Analyzer
+- `POST /api/v1/gap-analyses` `{policy_id, scope: {instrument_ids?|topics?}, as_of?}` → 202 run
+- `GET /api/v1/gap-analyses/{id}` (stats + findings) · `GET /api/v1/gap-analyses/{id}/findings?coverage=&risk=`
 
-## API rules
-- Require authentication in any shared/deployed environment.
-- Enforce tenant and role access on every endpoint.
-- Use idempotency keys for upload/job creation where appropriate.
-- Return stable error codes and correlation IDs.
-- Never return raw stack traces or secrets.
+## Module C: Change Analyzer
+- `POST /api/v1/change-analyses` `{from_version_id, to_version_id}` → 202 run
+- `GET /api/v1/change-analyses/{id}` (provision changes, obligation changes, tenant impact, draft tasks)
+
+## Runs, approvals, tasks, reports
+- `GET /api/v1/runs/{id}` (status, steps, tools, tokens, cost, timing) · `GET /api/v1/runs/{id}/events` (SSE)
+- `GET /api/v1/approvals?status=pending` · `POST /api/v1/approvals/{id}` `{decision: approve|reject|edit, edits?, reason}` (compliance_officer). Resumes the paused graph.
+- `GET /api/v1/tasks` · `PATCH /api/v1/tasks/{id}` (status transitions only, audited)
+- `GET /api/v1/reports/{id}` · `GET /api/v1/reports/{id}/export?format=md|docx|pdf` (only when `published`)
+
+## Rules
+- Enforce tenant and role checks on every endpoint, server-side.
+- Never return raw stack traces, secrets, or other tenants' data.
+- Rate-limit `ask`, analysis runs, and uploads per principal.
