@@ -9,7 +9,8 @@
 ```json
 {"error": {"code": "not_found", "message": "Human-readable, no internals", "correlation_id": "…", "details": {}}}
 ```
-Codes: `validation_error` 422 · `unauthenticated` 401 · `forbidden` 403 · `not_found` 404 · `conflict` / `idempotency_conflict` 409 · `payload_too_large` 413 · `unsupported_media_type` 415 · `rate_limited` 429 · `budget_exceeded` 422 · `internal_error` 500 · `dependency_unavailable` 503.
+Codes: `bad_request` 400 (and any other 4xx without a more specific code) · `validation_error` 422 · `unauthenticated` 401 · `forbidden` 403 · `not_found` 404 · `method_not_allowed` 405 (with an `Allow` header) · `conflict` / `idempotency_conflict` 409 · `payload_too_large` 413 · `unsupported_media_type` 415 · `rate_limited` 429 · `budget_exceeded` 422 · `internal_error` 500 · `dependency_unavailable` 503.
+The HTTP status is always authoritative. New codes may be added without a version bump, so clients must treat an unrecognised `code` by its HTTP status class (4xx: fix the request; 5xx: retry or report). Existing codes are never renamed or removed within `v1`.
 
 ## Health
 `GET /health` (liveness) · `GET /health/ready` (dependency checks, no secrets)

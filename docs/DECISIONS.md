@@ -72,6 +72,14 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 
 ---
 
+## ADR-009 — Error codes: closed list, additive-only, HTTP status authoritative
+- **Date:** 2026-12-14 · **Status:** accepted (owner-approved in M0)
+- **Context:** framework-raised errors (wrong HTTP method, other unmapped 4xx) had no code in `docs/API_CONTRACTS.md`. Options were to remap them onto existing codes or extend the list.
+- **Options:** remap onto existing codes (e.g. 405 → `validation_error`); add `method_not_allowed` and `bad_request`; switch to RFC 9457 Problem Details.
+- **Decision:** add `method_not_allowed` (405, with `Allow` header) and `bad_request` (other 4xx). The HTTP status is always authoritative. New codes may be added within `v1`; existing codes are never renamed or removed; clients treat unknown codes by status class. Keep the custom envelope rather than RFC 9457 for now.
+- **Consequences:** status codes stay accurate for proxies and monitoring; clients stay forward-compatible. A test pins the 405 behaviour.
+- **Revisit when:** external integrators need a standard error format (consider RFC 9457 in a `v2`).
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|
