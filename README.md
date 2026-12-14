@@ -75,7 +75,7 @@ Kickoff: [`docs/agents/KICKOFF_PROMPT.md`](docs/agents/KICKOFF_PROMPT.md).
 ## Docs
 [Product brief](docs/PRODUCT_BRIEF.md) · [Requirements](docs/REQUIREMENTS.md) · [Data model](docs/DATA_MODEL.md) ·
 [API](docs/API_CONTRACTS.md) · [Evaluation plan](docs/EVALUATION_PLAN.md) · [Threat model](docs/THREAT_MODEL.md) ·
-[Security](docs/SECURITY_AND_PRIVACY.md) · [Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+[Security](docs/SECURITY_AND_PRIVACY.md) · [Roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Learning path](docs/LEARNING_PATH.md)
 
 ## Limitations
 - Not legal advice. It doesn't certify compliance, and outputs are suggestions for qualified reviewers.

@@ -6,4 +6,5 @@ description: Verify, independently review, update progress docs, and report the 
 2. Walk the active milestone spec's **Acceptance tests** list. For each ID, name the test that covers it and its result. Anything not covered is a gap. Don't mark the milestone complete.
 3. From M1 onward, launch the `security-reviewer` subagent and, if retrieval/eval/LLM code changed, the `rag-eval-reviewer` subagent, in parallel. Give each the output of `git diff` (or `git diff <base>`) and the milestone spec path, **not** your own assessment. Fix confirmed findings, or list them as known gaps.
 4. Update `docs/PROGRESS.md`: milestone status, date, the measured results you actually observed, known gaps, and the next milestone. Add ADRs to `docs/DECISIONS.md` for material choices.
-5. Output the report in the format from AGENTS.md §8. Suggest a commit message, but don't commit unless asked.
+5. Remind the owner of this milestone's *Build it yourself*, *Break it*, and mastery checklist in `docs/LEARNING_PATH.md`. Don't tick items for them.
+6. Output the report in the format from AGENTS.md §8. Suggest a commit message, but don't commit unless asked.

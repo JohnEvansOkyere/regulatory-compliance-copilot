@@ -1,6 +1,7 @@
 # Progress — shared memory between sessions
 
 Agents: read this first and update it last (AGENTS.md §2). Record only **observed** results.
+What's *built* is tracked here, and what's *understood* is tracked in [LEARNING_PATH.md](LEARNING_PATH.md).
 
 ## Current state
 - **Active milestone:** [M0 — Platform foundation](milestones/M0_foundation.md)
