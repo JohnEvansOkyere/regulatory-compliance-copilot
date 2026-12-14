@@ -42,6 +42,12 @@ class AppError(Exception):
         super().__init__(self.message)
 
 
+class BadRequest(AppError):
+    status_code = 400
+    code = "bad_request"
+    default_message = "The request is malformed."
+
+
 class ValidationFailed(AppError):
     status_code = 422
     code = "validation_error"

@@ -7,6 +7,8 @@ first access, so importing this module, as tests do, never reads the developer's
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
@@ -14,13 +16,15 @@ from fastapi import FastAPI
 from financial_docs_copilot import __version__
 from financial_docs_copilot.agents.config import load_agents_config
 from financial_docs_copilot.agents.tools.stubs import tool_catalog
-from financial_docs_copilot.api import health
+from financial_docs_copilot.api import approvals, health, runs
+from financial_docs_copilot.bootstrap import open_runtime
 from financial_docs_copilot.core.clock import Clock, SystemClock
 from financial_docs_copilot.core.config import Settings
 from financial_docs_copilot.core.correlation import CorrelationIdMiddleware
 from financial_docs_copilot.core.errors import register_error_handlers
 from financial_docs_copilot.core.ids import IdGenerator, UuidGenerator
 from financial_docs_copilot.core.logging import configure_logging
+from financial_docs_copilot.ports.llm import LLMProvider
 
 
 def create_app(
@@ -28,6 +32,7 @@ def create_app(
     *,
     clock: Clock | None = None,
     id_generator: IdGenerator | None = None,
+    llm: LLMProvider | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     id_generator = id_generator or UuidGenerator()
@@ -40,7 +45,20 @@ def create_app(
         run_max_seconds=settings.run_max_seconds,
     )
 
+    clock = clock or SystemClock()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # The agent runtime (store, checkpointer, graph, runner) lives as long as the app.
+        async with open_runtime(
+            settings, agents_config, clock=clock, ids=id_generator, llm=llm
+        ) as runtime:
+            app.state.runtime = runtime
+            yield
+        app.state.runtime = None
+
     app = FastAPI(
+        lifespan=lifespan,
         title="RegComply GH",
         version=__version__,
         description=(
@@ -50,13 +68,16 @@ def create_app(
     )
     app.state.settings = settings
     app.state.agents_config = agents_config
-    app.state.clock = clock or SystemClock()
+    app.state.clock = clock
+    app.state.runtime = None
     app.state.id_generator = id_generator
     app.state.readiness = health.ReadinessRegistry()
 
     app.add_middleware(CorrelationIdMiddleware, id_generator=id_generator)
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(runs.router)
+    app.include_router(approvals.router)
     return app
 
 

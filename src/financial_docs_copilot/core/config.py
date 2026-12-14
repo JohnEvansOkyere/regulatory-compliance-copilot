@@ -96,7 +96,7 @@ class Settings(BaseSettings):
 
     # Infrastructure. URLs may embed credentials, so they are secrets.
     database_url: SecretStr = SecretStr(
-        "postgresql+psycopg://postgres:postgres@localhost:5432/financial_docs"
+        "postgresql+psycopg://postgres:postgres@localhost:5433/financial_docs"
     )
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
     storage_backend: StorageBackend = StorageBackend.LOCAL
@@ -120,7 +120,10 @@ class Settings(BaseSettings):
     agent_config_path: Path = Path("./config/agents.yaml")
     run_max_tokens: PositiveInt = 200_000
     run_max_seconds: PositiveInt = 900
+    # memory | postgres: where checkpoints *and* run records (runs, steps, approvals, audit) live
     checkpointer: CheckpointerKind = CheckpointerKind.MEMORY
+    # M1 stub tools read synthetic fixtures from here; real services replace them from M2.
+    tool_fixtures_path: Path = Path("./tests/fixtures/m1")
 
     # Corpus
     corpus_manifest_path: Path = Path("./data/corpus/manifest.yaml")

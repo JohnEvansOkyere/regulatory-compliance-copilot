@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 APP := financial_docs_copilot.main:app
 
-.PHONY: help setup fmt lint typecheck test test-integration check run up down eval graph clean
+.PHONY: help setup fmt lint typecheck test test-integration check run up down migrate eval graph clean
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -38,6 +38,9 @@ run: ## Start API with reload on http://127.0.0.1:8000 (docs at /docs)
 
 up: ## Start Postgres/pgvector (add --profile worker for Redis)
 	docker compose up -d --wait
+
+migrate: ## Apply database migrations (Alembic) to DATABASE_URL
+	uv run alembic upgrade head
 
 down: ## Stop local services (data volume kept)
 	docker compose down

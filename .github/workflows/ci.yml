@@ -44,8 +44,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      # Exit code 5 = no tests collected; allowed until M1 adds integration tests.
-      - run: uv run pytest -m integration || [ $? -eq 5 ]
+      # Each test session creates, migrates and drops its own database (tests/integration).
+      - run: uv run pytest -m integration
 
   # From M5 onward: uncomment to gate merges on eval hard gates (docs/EVALUATION_PLAN.md).
   # eval:

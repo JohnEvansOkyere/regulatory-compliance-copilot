@@ -67,6 +67,9 @@ class ScriptEntry(_ScriptModel):
     task: str
     when: dict[str, JsonValue] = Field(default_factory=dict)
     responses: list[ScriptedResponse | ScriptedToolLoop] = Field(min_length=1)
+    cycle: bool = Field(
+        default=False, description="Start again from the first response when used up (demos)."
+    )
 
 
 def _estimate_tokens(text: str) -> int:
@@ -95,6 +98,8 @@ class ScriptedMockLLM:
         # The most specific match wins; ties go to the earliest entry.
         index, entry = max(matches, key=lambda pair: (len(pair[1].when), -pair[0]))
         position = self._cursor.get(index, 0)
+        if position >= len(entry.responses) and entry.cycle:
+            position = 0
         if position >= len(entry.responses):
             msg = f"scripted responses for task {task!r} are used up"
             raise ScriptError(msg)

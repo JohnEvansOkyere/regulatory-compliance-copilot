@@ -106,6 +106,19 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 - **Consequences:** the graph shape is stable for M4–M8. Gap runs pass through the supervisor once more (3 routing steps of 10).
 - **Revisit when:** obligation scoping needs an LLM (then Research runs agentically for gap runs too), or a second gap-style workflow appears.
 
+## ADR-012 — M1 runtime persistence: one switch, strict checkpoints, in-process runner
+- **Date:** 2026-12-14 · **Status:** accepted (M1 slice 3)
+- **Context:** M1 needs durable runs (AT7), run traces (AT8) and a run/approval API without new infrastructure (AGENTS.md §7).
+- **Decision:**
+  - **One switch.** `CHECKPOINTER=memory|postgres` selects both the LangGraph checkpointer and the run store (runs, steps, approvals, audit), so a deployment can't end up half-durable. Alembic `0001` owns our tables. The LangGraph saver's `setup()` owns its checkpoint tables.
+  - **Strict checkpoint deserialization.** The serializer's allow-list is *derived* from `CaseState` and the `Send` payload (every model and enum they reach). Anything else in a checkpoint is refused. This removes LangGraph's "unregistered type" warning, which a future LangGraph turns into a hard failure.
+  - **`durability="sync"`.** Each checkpoint is written before the next step, so a crash loses no completed step. At startup the runner resumes runs left `running`, and paused runs keep waiting.
+  - **In-process runner** (asyncio tasks, no queue). Events for SSE are kept in memory per process. After a restart, `/events` reports the stored status. A queue is added only if M9 measurements justify it.
+  - **API rules.** `POST /api/v1/runs` is dev/test-only (404 elsewhere), requires `Idempotency-Key` (400 if missing; replay returns the same run with `Idempotent-Replayed: true`; reuse with a different body is 409 `idempotency_conflict`). `POST /approvals/{id}`: role below compliance_officer, or a refusal for tenant or SoD reasons, is 403. A missing reason or invalid edit is 422. An already-decided approval is 409. Every refusal is audited (`approval.refused`).
+  - **Integration tests** create, migrate and drop their own database per session. In CI an unreachable database fails instead of skipping.
+- **Consequences:** durable, inspectable runs on the existing Postgres. Steps of a node interrupted mid-execution by a crash may be recorded twice when the node re-runs. That doesn't happen at interrupts (AT7), and dedup is revisited with M9 hardening.
+- **Revisit when:** runs must survive a process holding SSE subscribers (then use Postgres LISTEN/NOTIFY), or run volume needs a worker queue (M9).
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

@@ -28,11 +28,11 @@ from financial_docs_copilot.domain.findings import GapFinding
 from financial_docs_copilot.domain.obligations import ObligationRef
 from financial_docs_copilot.domain.policies import PolicySegmentRef
 from financial_docs_copilot.domain.reports import ReportDraft
+from financial_docs_copilot.domain.runs import RunStatus
 
 GRAPH_VERSION = "1.0.0"
 
 TaskType = Literal["qa", "gap_analysis", "change_analysis", "report"]
-RunStatus = Literal["running", "awaiting_human", "completed", "abstained", "escalated", "failed"]
 AgentName = Literal[
     "supervisor",
     "research",

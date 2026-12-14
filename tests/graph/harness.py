@@ -14,6 +14,7 @@ from langgraph.types import Command
 from financial_docs_copilot.adapters.fixtures.json_fixtures import JsonFixtureSource
 from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM, ScriptEntry
 from financial_docs_copilot.adapters.memory.run_recorder import InMemoryRunRecorder
+from financial_docs_copilot.agents.checkpointing import checkpoint_serializer
 from financial_docs_copilot.agents.config import AgentsConfig, load_agents_config
 from financial_docs_copilot.agents.deps import AgentDeps
 from financial_docs_copilot.agents.graph import CompiledGraph, build_graph
@@ -107,7 +108,7 @@ def make_harness(
         clock=clock,
         segregation_of_duties=segregation_of_duties,
     )
-    graph = build_graph(deps, checkpointer=InMemorySaver())
+    graph = build_graph(deps, checkpointer=InMemorySaver(serde=checkpoint_serializer()))
     return Harness(
         graph=graph,
         llm=llm,
