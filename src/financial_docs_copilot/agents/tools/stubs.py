@@ -1,4 +1,6 @@
-"""M1 stub tools, backed by fixtures. Real services replace the bodies from M2 onward; the names,
+"""Agent tools. The regulatory-corpus tools (search, provision, ancestors, definitions,
+cross-references) read through `CorpusReader` (M2): the ingested knowledge store, or the M1
+fixtures. The rest are still M1 stubs backed by fixtures until their milestones; the names,
 argument schemas and result schemas are the contract later milestones keep.
 
 Every tenant-private lookup uses `ctx.tenant_id`, never anything from the arguments (INV-13).
@@ -9,7 +11,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from datetime import date
 
 from pydantic import BaseModel, JsonValue
 
@@ -65,6 +66,7 @@ from financial_docs_copilot.domain.access import Role
 from financial_docs_copilot.domain.changes import ObligationChange
 from financial_docs_copilot.domain.obligations import ObligationRef
 from financial_docs_copilot.domain.policies import PolicySegmentRef
+from financial_docs_copilot.services.fixture_corpus_reader import in_force
 
 Record = Mapping[str, JsonValue]
 
@@ -76,15 +78,6 @@ def _pick[M: BaseModel](record: Record, model: type[M], **extra: JsonValue) -> M
     data = {key: record[key] for key in model.model_fields if key in record}
     data.update(extra)
     return model.model_validate(data)
-
-
-def in_force(record: Record, as_of: date) -> bool:
-    """`in_force_from <= as_of < in_force_to` (open-ended when `in_force_to` is null)."""
-    start = record.get("in_force_from")
-    end = record.get("in_force_to")
-    if not isinstance(start, str) or date.fromisoformat(start) > as_of:
-        return False
-    return not (isinstance(end, str) and as_of >= date.fromisoformat(end))
 
 
 def _rank(records: Sequence[Record], query: str, top_k: int) -> list[tuple[int, Record]]:
@@ -101,10 +94,6 @@ def _rank(records: Sequence[Record], query: str, top_k: int) -> list[tuple[int, 
 
 def _snippet(record: Record, limit: int = 280) -> str:
     return str(record.get("text", ""))[:limit]
-
-
-def _provisions(deps: ToolDeps, ctx: ToolContext) -> list[Record]:
-    return [p for p in deps.fixtures.public("provisions") if in_force(p, ctx.as_of)]
 
 
 def _by_id(records: Sequence[Record], key: str, value: str) -> Record | None:
@@ -140,14 +129,18 @@ async def search_provisions(
     args: SearchProvisionsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> SearchProvisionsResult:
     """Search regulatory provisions in force on the run's as-of date."""
-    candidates = [
-        p
-        for p in _provisions(deps, ctx)
-        if not args.instrument_ids or p.get("instrument_id") in args.instrument_ids
-    ]
+    found = await deps.reader.search(args.query, args.instrument_ids, args.top_k, ctx.as_of)
     hits = [
-        _pick(record, ProvisionHit, snippet=_snippet(record), rank=rank)
-        for rank, record in _rank(candidates, args.query, args.top_k)
+        ProvisionHit(
+            provision_id=h.provision.provision_id,
+            instrument_id=h.provision.instrument_id,
+            version_id=h.provision.version_id,
+            path=h.provision.path,
+            heading=h.provision.heading,
+            snippet=h.provision.text[:280],
+            rank=h.rank,
+        )
+        for h in found
     ]
     return SearchProvisionsResult(hits=hits)
 
@@ -157,8 +150,22 @@ async def get_provision(
     args: GetProvisionArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetProvisionResult:
     """Get the full text and location of one provision (if in force on the as-of date)."""
-    record = _by_id(_provisions(deps, ctx), "provision_id", args.provision_id)
-    return GetProvisionResult(provision=_pick(record, ProvisionText) if record else None)
+    view = await deps.reader.provision(args.provision_id, ctx.as_of)
+    if view is None:
+        return GetProvisionResult(provision=None)
+    return GetProvisionResult(
+        provision=ProvisionText(
+            provision_id=view.provision_id,
+            instrument_id=view.instrument_id,
+            version_id=view.version_id,
+            path=view.path,
+            heading=view.heading,
+            text=view.text,
+            page=view.page,
+            char_start=view.char_start,
+            char_end=view.char_end,
+        )
+    )
 
 
 @tool(name="get_ancestors", read_only=True, min_role=Role.VIEWER)
@@ -166,19 +173,13 @@ async def get_ancestors(
     args: GetAncestorsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetAncestorsResult:
     """List a provision's parents, nearest first (part, section, subsection)."""
-    provisions = _provisions(deps, ctx)
-    ancestors: list[ProvisionSummary] = []
-    current = _by_id(provisions, "provision_id", args.provision_id)
-    seen: set[str] = set()
-    while current is not None:
-        parent_id = current.get("parent_id")
-        if not isinstance(parent_id, str) or parent_id in seen:
-            break
-        seen.add(parent_id)
-        current = _by_id(provisions, "provision_id", parent_id)
-        if current is not None:
-            ancestors.append(_pick(current, ProvisionSummary))
-    return GetAncestorsResult(ancestors=ancestors)
+    found = await deps.reader.ancestors(args.provision_id, ctx.as_of)
+    return GetAncestorsResult(
+        ancestors=[
+            ProvisionSummary(provision_id=a.provision_id, path=a.path, heading=a.heading)
+            for a in found
+        ]
+    )
 
 
 @tool(name="get_definition", read_only=True, min_role=Role.VIEWER)
@@ -186,13 +187,12 @@ async def get_definition(
     args: GetDefinitionArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetDefinitionResult:
     """Look up the statutory definition of a term."""
-    found = [
-        _pick(record, DefinitionHit)
-        for record in deps.fixtures.public("definitions")
-        if str(record.get("term", "")).lower() == args.term.lower()
-        and (args.instrument_id is None or record.get("instrument_id") == args.instrument_id)
-    ]
-    return GetDefinitionResult(definitions=found)
+    found = await deps.reader.definitions(args.term, args.instrument_id, ctx.as_of)
+    return GetDefinitionResult(
+        definitions=[
+            DefinitionHit(term=d.term, provision_id=d.provision_id, text=d.text) for d in found
+        ]
+    )
 
 
 @tool(name="follow_cross_reference", read_only=True, min_role=Role.VIEWER)
@@ -200,12 +200,15 @@ async def follow_cross_reference(
     args: FollowCrossReferenceArgs, ctx: ToolContext, deps: ToolDeps
 ) -> FollowCrossReferenceResult:
     """Resolve the cross-references made by a provision."""
-    targets = [
-        _pick(record, CrossReferenceTarget)
-        for record in deps.fixtures.public("cross_references")
-        if record.get("from_provision_id") == args.provision_id
-    ]
-    return FollowCrossReferenceResult(targets=targets)
+    found = await deps.reader.cross_references(args.provision_id, ctx.as_of)
+    return FollowCrossReferenceResult(
+        targets=[
+            CrossReferenceTarget(
+                raw_text=r.raw_text, to_provision_id=r.to_provision_id, resolved=r.resolved
+            )
+            for r in found
+        ]
+    )
 
 
 @tool(name="list_obligations", read_only=True, min_role=Role.VIEWER)

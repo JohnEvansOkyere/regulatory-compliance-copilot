@@ -75,6 +75,13 @@ class CheckpointerKind(StrEnum):
     POSTGRES = "postgres"
 
 
+class CorpusSource(StrEnum):
+    """What the regulatory-corpus agent tools read (M2)."""
+
+    FIXTURES = "fixtures"  # M1 JSON fixtures (graph tests, scripted demo)
+    KNOWLEDGE_STORE = "knowledge_store"  # the ingested corpus
+
+
 # Environments where the static dev-token auth stub may be used.
 DEV_TOKEN_ENVS: frozenset[AppEnv] = frozenset({AppEnv.DEVELOPMENT, AppEnv.TEST})
 
@@ -127,6 +134,12 @@ class Settings(BaseSettings):
 
     # Corpus
     corpus_manifest_path: Path = Path("./data/corpus/manifest.yaml")
+    # Manifest `local_path`s are relative to this directory, and may not escape it.
+    corpus_base_dir: Path = Path()
+    corpus_config_path: Path = Path("./config/corpus.yaml")
+    # fixtures | knowledge_store. The store lives in Postgres when CHECKPOINTER=postgres,
+    # otherwise in memory (empty until a sync runs).
+    corpus_source: CorpusSource = CorpusSource.FIXTURES
     source_fetch_enabled: bool = False
 
     # Uploads

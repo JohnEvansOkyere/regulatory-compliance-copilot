@@ -16,7 +16,8 @@ The HTTP status is always authoritative. New codes may be added without a versio
 `GET /health` (liveness) · `GET /health/ready` (dependency checks, no secrets)
 
 ## Regulatory corpus (knowledge plane)
-- `POST /api/v1/corpus/sync` (admin): ingest or refresh from the manifest → 202 run
+- `POST /api/v1/corpus/sync` (admin, `Idempotency-Key` required): ingest or refresh from the manifest → 202 `{job_id, status}`. A replayed key returns the same job with `Idempotent-Replayed: true`; a sync already running → 409 `conflict` with `details.job_id`
+- `GET /api/v1/corpus/sync/{job_id}` (admin): job status (`running | succeeded | completed_with_issues | failed`), the per-version sync report, and a safe error message (added in M2, ADR-014)
 - `GET /api/v1/instruments?issuer=&type=&status=&as_of=` · `GET /api/v1/instruments/{id}/versions`
 - `GET /api/v1/provisions/{id}` (with ancestors, definitions in scope, and cross-references)
 - `POST /api/v1/search` → ranked evidence with provenance + `retrieval_trace_id` (no generation)

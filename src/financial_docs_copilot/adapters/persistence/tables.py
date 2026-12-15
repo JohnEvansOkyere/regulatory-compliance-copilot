@@ -1,7 +1,8 @@
-"""Table definitions for Alembic `0001` (agent runs, steps, approvals, audit events).
+"""Table definitions mirroring the Alembic migrations, for queries.
 
-Alembic migrations are the source of truth for the schema; these definitions mirror `0001` for
-queries. Tenant-plane tables have `tenant_id NOT NULL` (INV-13).
+`0001`/`0002`: agent runs, steps, approvals, audit events (tenant plane: `tenant_id NOT NULL`).
+`0003`: the knowledge plane (public regulatory corpus: `visibility='public'`, `tenant_id NULL`,
+INV-13). Alembic migrations are the source of truth for the schema.
 """
 
 from __future__ import annotations
@@ -107,4 +108,173 @@ audit_events = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("seq", BigInteger, Identity(always=True), nullable=False),
     Index("ix_audit_events_tenant_run", "tenant_id", "run_id"),
+)
+
+
+# ───────────────────────────── knowledge plane (0003) ─────────────────────────────
+
+
+def _public() -> list[Column[str]]:
+    return [
+        Column("visibility", String(16), nullable=False, server_default="public"),
+        Column("tenant_id", Text, nullable=True),
+    ]
+
+
+instruments = Table(
+    "instruments",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("issuer", Text, nullable=False),
+    Column("instrument_type", String(32), nullable=False),
+    Column("title", Text, nullable=False),
+    Column("reference_no", Text),
+    Column("jurisdiction", String(8), nullable=False),
+    Column("topic_tags", JSONB, nullable=False),
+    *_public(),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+instrument_versions = Table(
+    "instrument_versions",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("instrument_id", Text, ForeignKey("instruments.id"), nullable=False),
+    Column("manifest_key", Text, nullable=False),
+    Column("sha256", String(64)),
+    Column("storage_key", String(64)),
+    Column("media_type", Text),
+    Column("parser_name", Text),
+    Column("parser_version", Text),
+    Column("canonical_text", Text, nullable=False),
+    Column("page_starts", JSONB, nullable=False),
+    Column("pages", JSONB, nullable=False),
+    *_public(),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Index("ix_instrument_versions_key", "manifest_key", "created_at"),
+    Index("ix_instrument_versions_instrument", "instrument_id"),
+)
+
+version_metadata = Table(
+    "version_metadata",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("version_id", Text, ForeignKey("instrument_versions.id"), nullable=False),
+    Column("metadata_json", JSONB, nullable=False),
+    Column("fingerprint", String(64), nullable=False),
+    Column("recorded_at", DateTime(timezone=True), nullable=False),
+    Index("ix_version_metadata_version", "version_id", "seq"),
+)
+
+ingestion_events = Table(
+    "ingestion_events",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("version_id", Text, ForeignKey("instrument_versions.id"), nullable=False),
+    Column("state", String(32), nullable=False),
+    Column("detail", Text),
+    Column("recorded_at", DateTime(timezone=True), nullable=False),
+    Index("ix_ingestion_events_version", "version_id", "seq"),
+)
+
+provisions = Table(
+    "provisions",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("version_id", Text, ForeignKey("instrument_versions.id"), nullable=False),
+    Column("parent_id", Text, ForeignKey("provisions.id")),
+    Column("kind", String(32), nullable=False),
+    Column("path", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("heading", Text),
+    Column("text", Text, nullable=False),
+    Column("page_start", Integer, nullable=False),
+    Column("page_end", Integer, nullable=False),
+    Column("char_start", Integer, nullable=False),
+    Column("char_end", Integer, nullable=False),
+    Column("subtree_char_end", Integer, nullable=False),
+    Column("depth", Integer, nullable=False),
+    Column("content_hash", String(64), nullable=False),
+    Index("ix_provisions_version", "version_id", "char_start"),
+)
+
+definitions = Table(
+    "definitions",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("version_id", Text, ForeignKey("instrument_versions.id"), nullable=False),
+    Column("term", Text, nullable=False),
+    Column("provision_id", Text, ForeignKey("provisions.id"), nullable=False),
+    Column("scope_provision_id", Text, ForeignKey("provisions.id")),
+    Column("text", Text, nullable=False),
+    Column("char_start", Integer, nullable=False),
+    Column("char_end", Integer, nullable=False),
+    Index("ix_definitions_version", "version_id"),
+)
+
+cross_references = Table(
+    "cross_references",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("version_id", Text, ForeignKey("instrument_versions.id"), nullable=False),
+    Column("from_provision_id", Text, ForeignKey("provisions.id"), nullable=False),
+    Column("raw_text", Text, nullable=False),
+    Column("char_start", Integer, nullable=False),
+    Column("char_end", Integer, nullable=False),
+    Column("target_instrument_id", Text),
+    Column("external_instrument_ref", Text),
+    Column("target_version_hint", Text),
+    Column("target_ref", Text, nullable=False),
+    # No FK: the target may be in a version stored later in the same sync.
+    Column("to_provision_id", Text),
+    Index("ix_cross_references_from", "from_provision_id"),
+)
+
+flagged_spans = Table(
+    "flagged_spans",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("version_id", Text, ForeignKey("instrument_versions.id"), nullable=False),
+    Column("char_start", Integer, nullable=False),
+    Column("char_end", Integer, nullable=False),
+    Column("page", Integer, nullable=False),
+    Column("reason", String(32), nullable=False),
+    Index("ix_flagged_spans_version", "version_id"),
+)
+
+segmentation_anomalies = Table(
+    "segmentation_anomalies",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("version_id", Text, ForeignKey("instrument_versions.id"), nullable=False),
+    Column("char_start", Integer, nullable=False),
+    Column("page", Integer, nullable=False),
+    Column("reason", String(32), nullable=False),
+    Column("detail", Text, nullable=False),
+    Index("ix_segmentation_anomalies_version", "version_id"),
+)
+
+corpus_sync_jobs = Table(
+    "corpus_sync_jobs",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("status", String(32), nullable=False),
+    Column("requested_by", Text, nullable=False),
+    Column("idempotency_key", Text, unique=True),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("ended_at", DateTime(timezone=True)),
+    Column("report", JSONB),
+    Column("error", Text),
+)
+
+KNOWLEDGE_APPEND_ONLY = (
+    "instruments",
+    "instrument_versions",
+    "version_metadata",
+    "ingestion_events",
+    "provisions",
+    "definitions",
+    "cross_references",
+    "flagged_spans",
+    "segmentation_anomalies",
 )

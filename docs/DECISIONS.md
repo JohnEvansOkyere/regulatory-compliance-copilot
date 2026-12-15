@@ -133,6 +133,18 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 - **Deferred (Known gaps in PROGRESS):** retry for invalid tool-loop output and per-iteration step charging (with the real tool-loop adapter, M4); explicit acknowledgement of flagged items on bulk approval (M6/M10); a non-owner database role for the app (M9); entailment beyond quantities (M4).
 - **Consequences:** fewer false "verified" claims and verdicts, at the cost of some legitimate short quotes being rejected (an answer then abstains). Thresholds are to be tuned against the M3/M4 eval sets.
 
+## ADR-014 — M2 knowledge plane: version identity, metadata history, corpus reader
+- **Date:** 2026-12-15 · **Status:** accepted (M2 slice 2)
+- **Context:** M2 must store regulatory versions immutably (INV-14), re-sync idempotently (M2-AT5), let the owner correct manifest metadata (e.g. flip `verified`) without re-ingesting, and give the M1 tools real data without breaking the M1 graph tests, which use fixture provision IDs.
+- **Decision:**
+  - **A version row is one file read by one pipeline.** Its ID is `uuid5("version", manifest key, sha256, PIPELINE_VERSION)`. The same file is found again on re-sync. A changed file, or a new parser/segmenter (`PIPELINE_VERSION` bump, e.g. adding OCR), creates a new row and keeps the old one. The newest row per manifest key is current. A listed version with no file yet is registered as a metadata-only row, so `resolve_in_force` still sees it (e.g. a revoked circular).
+  - **Metadata is a history, not a column.** Manifest metadata (status, dates, `verified`, relations) is appended to `version_metadata`; the newest entry is current. A changed manifest entry appends a row (`metadata_updated`); content is not re-parsed. Ingestion states are appended to `ingestion_events` the same way.
+  - **The database enforces it.** Alembic `0003` triggers reject UPDATE, DELETE and TRUNCATE on every knowledge-plane table except `corpus_sync_jobs` (whose status changes). Every row carries `visibility='public'`, `tenant_id IS NULL` (check constraint): the corpus is shared read-only data (INV-13). A partial unique index allows only one running sync job.
+  - **The fetcher never edits the manifest.** It downloads only from the allow-list in `config/corpus.yaml` (checked at every redirect hop, https only), refuses hash mismatches, and prints the hash of an unpinned download for the owner to verify and pin (ADR-007, INV-04).
+  - **Tools read through a `CorpusReader` port.** `CORPUS_SOURCE=fixtures` (default) keeps the M1 fixture behaviour, so M1 graph tests and the scripted demo are unchanged. `CORPUS_SOURCE=knowledge_store` reads the ingested corpus, with in-force filtering done by `resolve_in_force` (INV-06). Tool names, arguments and result schemas are unchanged. This deviates from the M2 plan ("M1 graph tests switch to the in-memory reader"); the switch happens when M3/M4 replace the fixture-coupled demo.
+  - **Additive endpoint.** `GET /api/v1/corpus/sync/{job_id}` lets a client follow the 202 from `POST /corpus/sync` (a sync isn't an agent run). Instrument `status` filters on the status the source states; `as_of` adds a conservative in-force state (`in_force | needs_review | not_in_force`).
+- **Consequences:** history is complete and reproducible, at the cost of storage growing with each pipeline version. Reads compute "current" from history (fine at corpus scale; add a view or materialised current pointer if it gets slow).
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

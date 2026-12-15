@@ -10,8 +10,13 @@ from dataclasses import dataclass
 from financial_docs_copilot.adapters.fixtures.json_fixtures import JsonFixtureSource
 from financial_docs_copilot.adapters.llm.demo_script import demo_script
 from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM
+from financial_docs_copilot.adapters.memory.corpus_store import InMemoryCorpusStore
 from financial_docs_copilot.adapters.memory.run_store import InMemoryRunStore
+from financial_docs_copilot.adapters.parsing.html_text import HtmlParser
+from financial_docs_copilot.adapters.parsing.pdf_text import PdfTextLayerParser
+from financial_docs_copilot.adapters.persistence.corpus_store import SqlCorpusStore
 from financial_docs_copilot.adapters.persistence.run_store import SqlRunStore
+from financial_docs_copilot.adapters.storage.local_blob import LocalBlobStorage
 from financial_docs_copilot.agents.checkpointing import open_checkpointer
 from financial_docs_copilot.agents.config import AgentsConfig
 from financial_docs_copilot.agents.deps import AgentDeps
@@ -23,16 +28,67 @@ from financial_docs_copilot.agents.tools.registry import ToolRegistry
 from financial_docs_copilot.agents.tools.stubs import tool_catalog
 from financial_docs_copilot.agents.tracing import Tracer
 from financial_docs_copilot.core.clock import Clock
-from financial_docs_copilot.core.config import CheckpointerKind, LLMProvider, Settings
+from financial_docs_copilot.core.config import (
+    CheckpointerKind,
+    CorpusSource,
+    LLMProvider,
+    Settings,
+)
 from financial_docs_copilot.core.ids import IdGenerator
+from financial_docs_copilot.ports.corpus_reader import CorpusReader
+from financial_docs_copilot.ports.corpus_store import CorpusStore
 from financial_docs_copilot.ports.llm import LLMProvider as LLMPort
+from financial_docs_copilot.ports.run_recorder import RunRecorder
 from financial_docs_copilot.ports.run_store import RunStore
+from financial_docs_copilot.services.corpus_reader import KnowledgeCorpusReader
+from financial_docs_copilot.services.corpus_sync_jobs import CorpusSyncService
+from financial_docs_copilot.services.ingestion.sync import CorpusSync, Parsers
+
+
+@dataclass(frozen=True)
+class CorpusRuntime:
+    store: CorpusStore
+    reader: CorpusReader
+    sync: CorpusSyncService
 
 
 @dataclass(frozen=True)
 class Runtime:
     runner: Runner
     store: RunStore
+    corpus: CorpusRuntime | None = None
+
+
+async def open_corpus(
+    settings: Settings,
+    stack: AsyncExitStack,
+    *,
+    clock: Clock,
+    ids: IdGenerator,
+    audit: RunRecorder | None,
+) -> CorpusRuntime:
+    """Knowledge store (Postgres with CHECKPOINTER=postgres, else memory), blob storage,
+    parsers and the sync service."""
+    corpus_store: CorpusStore
+    if settings.checkpointer is CheckpointerKind.POSTGRES:
+        sql = SqlCorpusStore.from_url(settings.database_url.get_secret_value())
+        stack.push_async_callback(sql.aclose)
+        corpus_store = sql
+    else:
+        corpus_store = InMemoryCorpusStore()
+    sync = CorpusSync(
+        corpus_store,
+        LocalBlobStorage(settings.storage_root),
+        Parsers(pdf=PdfTextLayerParser(), html=HtmlParser()),
+        clock,
+        settings.corpus_base_dir,
+    )
+    service = CorpusSyncService(
+        corpus_store, sync, settings.corpus_manifest_path, clock=clock, ids=ids, audit=audit
+    )
+    stack.push_async_callback(service.aclose)
+    await service.recover()
+    return CorpusRuntime(corpus_store, KnowledgeCorpusReader(corpus_store), service)
 
 
 def _llm(settings: Settings) -> LLMPort:
@@ -64,12 +120,20 @@ async def open_runtime(
             open_checkpointer(settings.checkpointer.value, url)
         )
 
+        corpus = await open_corpus(settings, stack, clock=clock, ids=ids, audit=store)
         tracer = Tracer(store, clock, ids)
         registry = ToolRegistry(
             tool_catalog().values(),
             config,
             tracer=tracer,
-            deps=ToolDeps(fixtures=JsonFixtureSource(settings.tool_fixtures_path)),
+            deps=ToolDeps(
+                fixtures=JsonFixtureSource(settings.tool_fixtures_path),
+                corpus=(
+                    corpus.reader
+                    if settings.corpus_source is CorpusSource.KNOWLEDGE_STORE
+                    else None
+                ),
+            ),
         )
         deps = AgentDeps(
             config=config,
@@ -90,4 +154,4 @@ async def open_runtime(
         )
         stack.push_async_callback(runner.aclose)
         await runner.recover()
-        yield Runtime(runner=runner, store=store)
+        yield Runtime(runner=runner, store=store, corpus=corpus)

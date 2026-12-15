@@ -1,0 +1,17 @@
+# Official source domains the corpus fetcher may download from (ADR-007, INV-02).
+# A manifest entry's `allowed_domain` must also be listed here, so editing the manifest alone
+# can't add a new source. Mirrors and aggregators (including GhaLII, CC BY-NC) are never sources.
+allowed_domains:
+  - www.bog.gov.gh
+  - bog.gov.gh
+  - fic.gov.gh
+  - www.fic.gov.gh
+  - dataprotection.org.gh
+  - www.dataprotection.org.gh
+
+fetch:
+  min_interval_seconds: 3      # polite: at most one request every 3 s
+  timeout_seconds: 60
+  max_bytes: 104857600         # 100 MiB per document
+  max_redirects: 3
+  user_agent: "RegComplyGH-corpus-fetcher/0.1 (regulatory research; contact via repository)"

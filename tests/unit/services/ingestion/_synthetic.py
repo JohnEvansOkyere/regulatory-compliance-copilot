@@ -6,32 +6,47 @@ extractors, from the source documents only (see that folder's README).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from financial_docs_copilot.adapters.parsing.html_text import HtmlParser
 from financial_docs_copilot.adapters.parsing.pdf_text import PdfTextLayerParser
+from financial_docs_copilot.adapters.storage.local_blob import LocalBlobStorage
 from financial_docs_copilot.domain.corpus import (
     CrossReference,
     InstrumentVersion,
+    SyncReport,
     VersionRelation,
+)
+from financial_docs_copilot.ports.corpus_store import CorpusStore
+from financial_docs_copilot.services.ingestion.manifest import (
+    Manifest,
+    derive_aliases,
+    load_manifest,
+    manifest_key,
+    parse_manifest,
+    to_metadata,
 )
 from financial_docs_copilot.services.ingestion.pipeline import (
     StructuredVersion,
     link_references,
     structure_document,
 )
+from financial_docs_copilot.services.ingestion.sync import CorpusSync, Parsers
 
-SYNTHETIC = Path(__file__).resolve().parents[3] / "fixtures" / "synthetic_regulator"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+SYNTHETIC = REPO_ROOT / "tests" / "fixtures" / "synthetic_regulator"
+MANIFEST = SYNTHETIC / "manifest.yaml"
 
 
 @dataclass(frozen=True)
 class SyntheticCorpus:
-    catalog: dict[str, Any]
+    aliases: dict[str, str]
     versions: tuple[InstrumentVersion, ...]
     relations: tuple[VersionRelation, ...]
     structured: dict[str, StructuredVersion]
@@ -56,32 +71,62 @@ class SyntheticCorpus:
         return found[0].path_index() if len(found) == 1 else None
 
 
-def load_catalog() -> tuple[
-    dict[str, Any], tuple[InstrumentVersion, ...], tuple[VersionRelation, ...]
-]:
-    catalog = json.loads((SYNTHETIC / "catalog.json").read_text(encoding="utf-8"))
-    versions = tuple(InstrumentVersion.model_validate(v) for v in catalog["versions"])
-    relations = tuple(VersionRelation.model_validate(r) for r in catalog["relations"])
-    return catalog, versions, relations
+def load_catalog() -> tuple[Manifest, tuple[InstrumentVersion, ...], tuple[VersionRelation, ...]]:
+    """The synthetic manifest as domain objects. Version IDs are manifest keys here
+    (`syn-kyc@2025`); the sync service uses stored row IDs instead."""
+    manifest = load_manifest(MANIFEST)
+    versions: list[InstrumentVersion] = []
+    relations: list[VersionRelation] = []
+    for inst in manifest.instruments:
+        for entry in inst.versions:
+            key = manifest_key(inst.id, entry.version_label)
+            meta = to_metadata(entry)
+            versions.append(
+                InstrumentVersion(
+                    id=key,
+                    instrument_id=inst.id,
+                    version_label=meta.version_label,
+                    status=meta.status,
+                    verified=meta.verified,
+                    effective_from=meta.effective_from,
+                    effective_from_text=meta.effective_from_text,
+                    effective_to=meta.effective_to,
+                )
+            )
+            relations.extend(
+                VersionRelation(
+                    from_version_id=key,
+                    to_version_id=r.target_key,
+                    relation=r.relation,
+                    effective_on=r.effective_on,
+                    provision_scope=r.provision_scope,
+                    evidence=r.evidence,
+                )
+                for r in meta.relations
+            )
+    return manifest, tuple(versions), tuple(relations)
 
 
 def build_corpus() -> SyntheticCorpus:
-    catalog, versions, relations = load_catalog()
-    instrument_of = {v.id: v.instrument_id for v in versions}
+    manifest, versions, relations = load_catalog()
     structured: dict[str, StructuredVersion] = {}
-    for version_id, rel_path in catalog["files"].items():
-        parser = HtmlParser() if rel_path.endswith(".html") else PdfTextLayerParser()
-        document = parser.parse((SYNTHETIC / rel_path).read_bytes())
-        structured[version_id] = structure_document(
-            document, version_id=version_id, instrument_id=instrument_of[version_id]
-        )
-    gold = {
-        vid: json.loads((SYNTHETIC / p).read_text(encoding="utf-8"))
-        for vid, p in catalog["gold"].items()
-    }
-    corpus = SyntheticCorpus(catalog, versions, relations, structured, {}, gold)
-    for vid, sv in structured.items():
-        corpus.references[vid] = link_references(sv, catalog["aliases"], corpus.lookup)
+    gold: dict[str, dict[str, Any]] = {}
+    for inst in manifest.instruments:
+        for entry in inst.versions:
+            if entry.local_path is None:
+                continue
+            key = manifest_key(inst.id, entry.version_label)
+            path = REPO_ROOT / entry.local_path
+            parser = HtmlParser() if path.suffix == ".html" else PdfTextLayerParser()
+            structured[key] = structure_document(
+                parser.parse(path.read_bytes()), version_id=key, instrument_id=inst.id
+            )
+            stem = path.stem
+            gold[key] = json.loads((SYNTHETIC / "gold" / f"{stem}.json").read_text("utf-8"))
+    aliases, _conflicts = derive_aliases(manifest)
+    corpus = SyntheticCorpus(aliases, versions, relations, structured, {}, gold)
+    for key, sv in structured.items():
+        corpus.references[key] = link_references(sv, aliases, corpus.lookup)
     return corpus
 
 
@@ -96,3 +141,39 @@ VERSION_IDS = (
 
 def d(text: str) -> date:
     return date.fromisoformat(text)
+
+
+FIXED_NOW = datetime(2026, 12, 15, 9, 0, tzinfo=UTC)
+
+
+class TickingClock:
+    """Moves one second per reading, so rows written in order get ordered timestamps."""
+
+    def __init__(self, start: datetime = FIXED_NOW) -> None:
+        self._now = start
+
+    def now(self) -> datetime:
+        self._now += timedelta(seconds=1)
+        return self._now
+
+
+# One clock for every sync in the test session, so a later sync always writes later rows.
+CLOCK = TickingClock()
+
+
+def make_sync(store: CorpusStore, blobs: Path, base_dir: Path = REPO_ROOT) -> CorpusSync:
+    return CorpusSync(
+        store,
+        LocalBlobStorage(blobs),
+        Parsers(pdf=PdfTextLayerParser(), html=HtmlParser()),
+        CLOCK,
+        base_dir,
+    )
+
+
+async def sync_synthetic(
+    store: CorpusStore, blobs: Path, manifest_text: str | None = None, base_dir: Path = REPO_ROOT
+) -> SyncReport:
+    text = manifest_text if manifest_text is not None else MANIFEST.read_text("utf-8")
+    sync = make_sync(store, blobs, base_dir)
+    return await sync.run(parse_manifest(text), hashlib.sha256(text.encode()).hexdigest())

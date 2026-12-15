@@ -11,11 +11,14 @@ exactly `provision.text` (M2-AT3).
 
 from __future__ import annotations
 
-from datetime import date
+import hashlib
+import json
+from collections.abc import Sequence
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, JsonValue, model_validator
 
 from financial_docs_copilot.domain._base import DomainModel
 
@@ -310,3 +313,177 @@ def transition(current: IngestionState, target: IngestionState) -> IngestionStat
         msg = f"ingestion state cannot move from {current} to {target}"
         raise InvalidTransitionError(msg)
     return target
+
+
+# ───────────────────────────── stored versions and sync ─────────────────────────────
+
+
+class ManifestRelation(DomainModel):
+    """A relation as the manifest states it, pointing at another version by manifest key
+    (`<instrument_id>@<version_label>`). The target may not be in the corpus yet."""
+
+    relation: RelationType
+    target_key: str
+    evidence: str | None = None
+    effective_on: date | None = None
+    provision_scope: tuple[ProvisionAmendment, ...] | None = None
+
+
+class VersionMetadata(DomainModel):
+    """What the manifest says about a version. Stored append-only: a change (e.g. the owner
+    sets `verified: true`) adds a new record and never edits the old one (INV-14)."""
+
+    version_label: str
+    status: VersionStatus
+    verified: bool = False
+    effective_from: date | None = None
+    effective_from_text: str | None = None
+    effective_to: date | None = None
+    published_on: date | None = None
+    source_url: str | None = None
+    allowed_domain: str | None = None
+    reuse_terms: str | None = None
+    relations: tuple[ManifestRelation, ...] = ()
+    notes: tuple[str, ...] = Field(default=(), description="The manifest's `unverified` notes")
+    manifest_entry: dict[str, JsonValue] = Field(
+        default_factory=dict, description="The full manifest entry as recorded, for audit"
+    )
+
+    def fingerprint(self) -> str:
+        """Hash of the content, independent of key order (Postgres JSONB reorders keys)."""
+        canonical = json.dumps(
+            self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+        return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+class VersionRecord(DomainModel):
+    """A stored version: immutable content (one file, by hash) plus its current metadata.
+
+    `id` is derived from (manifest key, sha256), so re-syncing the same file finds the same row,
+    and a changed file creates a new row (M2-AT5). A version with no file yet (listed in the
+    manifest but not obtained) has `sha256=None`; it still takes part in `resolve_in_force`.
+    """
+
+    id: str
+    instrument_id: str
+    manifest_key: str
+    sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    storage_key: str | None = None
+    media_type: str | None = None
+    parser_name: str | None = None
+    parser_version: str | None = None
+    created_at: datetime
+    metadata: VersionMetadata
+    metadata_recorded_at: datetime
+    ingestion_state: IngestionState
+    page_count: int = 0
+    low_quality_pages: tuple[int, ...] = ()
+    provision_count: int = 0
+    flagged_count: int = 0
+    anomaly_count: int = 0
+    unresolved_reference_count: int = 0
+
+    def as_instrument_version(self) -> InstrumentVersion:
+        m = self.metadata
+        return InstrumentVersion(
+            id=self.id,
+            instrument_id=self.instrument_id,
+            version_label=m.version_label,
+            status=m.status,
+            verified=m.verified,
+            effective_from=m.effective_from,
+            effective_from_text=m.effective_from_text,
+            effective_to=m.effective_to,
+            published_on=m.published_on,
+            source_url=m.source_url,
+            sha256=self.sha256,
+            reuse_terms=m.reuse_terms,
+        )
+
+
+def current_versions(records: Sequence[VersionRecord]) -> list[VersionRecord]:
+    """The newest stored row per manifest key (older rows are kept, never deleted)."""
+    latest: dict[str, VersionRecord] = {}
+    for r in records:
+        seen = latest.get(r.manifest_key)
+        if seen is None or (r.created_at, r.id) > (seen.created_at, seen.id):
+            latest[r.manifest_key] = r
+    return sorted(latest.values(), key=lambda r: (r.instrument_id, r.manifest_key))
+
+
+def build_catalogue(
+    records: Sequence[VersionRecord],
+) -> tuple[list[InstrumentVersion], list[VersionRelation]]:
+    """Versions and relations for `resolve_in_force`, from the current rows.
+
+    Relation targets are manifest keys; they are mapped to row IDs. A target that isn't in the
+    corpus keeps its key as the ID, so it simply matches nothing.
+    """
+    current = current_versions(records)
+    by_key = {r.manifest_key: r.id for r in current}
+    versions = [r.as_instrument_version() for r in current]
+    relations = [
+        VersionRelation(
+            from_version_id=r.id,
+            to_version_id=by_key.get(rel.target_key, rel.target_key),
+            relation=rel.relation,
+            effective_on=rel.effective_on,
+            provision_scope=rel.provision_scope,
+            evidence=rel.evidence,
+        )
+        for r in current
+        for rel in r.metadata.relations
+    ]
+    return versions, relations
+
+
+class SyncOutcome(StrEnum):
+    CREATED = "created"  # new content row (first ingest, or the file changed)
+    METADATA_UPDATED = "metadata_updated"  # same file, manifest entry changed
+    UNCHANGED = "unchanged"
+    REGISTERED_WITHOUT_FILE = "registered_without_file"  # listed, not obtained yet
+    MISSING_FILE = "missing_file"  # a hash is pinned but the file isn't available
+    HASH_MISMATCH = "hash_mismatch"
+    PARSE_FAILED = "parse_failed"
+
+
+class SyncItem(DomainModel):
+    manifest_key: str
+    outcome: SyncOutcome
+    version_id: str | None = None
+    ingestion_state: IngestionState | None = None
+    detail: str | None = None
+    provision_count: int = 0
+    flagged_count: int = 0
+    anomaly_count: int = 0
+    unresolved_reference_count: int = 0
+    low_quality_pages: tuple[int, ...] = ()
+
+
+class SyncReport(DomainModel):
+    manifest_sha256: str
+    pipeline_version: str
+    items: tuple[SyncItem, ...]
+    warnings: tuple[str, ...] = ()
+
+    def count(self, outcome: SyncOutcome) -> int:
+        return sum(1 for i in self.items if i.outcome is outcome)
+
+
+class SyncStatus(StrEnum):
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"  # every entry ingested, unchanged or registered without a file
+    COMPLETED_WITH_ISSUES = "completed_with_issues"  # some entries failed; the rest are stored
+    FAILED = "failed"  # the sync itself failed (e.g. invalid manifest); nothing new stored
+
+
+class SyncJob(DomainModel):
+    id: str
+    status: SyncStatus
+    requested_by: str
+    idempotency_key: str | None = None
+    started_at: datetime
+    ended_at: datetime | None = None
+    report: SyncReport | None = None
+    error: str | None = None

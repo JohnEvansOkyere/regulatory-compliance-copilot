@@ -10,3 +10,8 @@ from ._synthetic import SyntheticCorpus, build_corpus
 @pytest.fixture(scope="session")
 def corpus() -> SyntheticCorpus:
     return build_corpus()
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
