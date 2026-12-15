@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from financial_docs_copilot.core.ids import SequentialIdGenerator
 from financial_docs_copilot.main import create_app
+from financial_docs_copilot.services.ingestion.sync import PIPELINE_VERSION
 from unit.services.ingestion._synthetic import MANIFEST, REPO_ROOT
 
 ADMIN = "dev-tenant-a-admin"
@@ -67,7 +68,7 @@ def test_only_an_admin_can_sync_and_a_key_is_required(client: TestClient) -> Non
 def test_sync_then_browse_instruments_versions_and_provisions(client: TestClient) -> None:
     job = _sync(client, "first")
     assert job["status"] == "succeeded"
-    assert job["report"]["pipeline_version"] == "m2.1"
+    assert job["report"]["pipeline_version"] == PIPELINE_VERSION
 
     # idempotent replay returns the same job; a second sync with a new key is a no-op
     replay = client.post("/api/v1/corpus/sync", headers=_auth(ADMIN, "first"))

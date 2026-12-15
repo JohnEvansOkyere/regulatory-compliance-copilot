@@ -14,6 +14,8 @@ test data. They are not real law and don't describe any real institution (INV-02
 | `gold/*.json` | Hand-written gold labels: tree (path, label, heading), definitions (term, path, scope) and cross-references (target and resolution) |
 | `pdf/*.pdf` | Generated from `sources/` by `uv run python scripts/build_synthetic_corpus.py` (reproducible; a test fails if they are stale) |
 
-Gold labels were written from the source text before the extractors existed. They come from the
-same author as the rules, so scores on this corpus show the rules handle these forms; they are
+Gold labels for the Act, KYC directive, Notice and Guideline were written from the source text
+before the extractors existed (slice 1). The AML directive's gold (`aml_v1.json`, `aml_v2.json`)
+was added in slice 2b, after the extractors existed. All gold comes from the same author as the
+rules, so scores on this corpus show the rules handle these forms; they are
 **not** an accuracy measure for real regulations (INV-17).

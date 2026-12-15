@@ -19,6 +19,8 @@ from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM
 from financial_docs_copilot.adapters.memory.corpus_store import InMemoryCorpusStore
 from financial_docs_copilot.adapters.memory.run_store import InMemoryRunStore
 from financial_docs_copilot.adapters.parsing.html_text import HtmlParser
+from financial_docs_copilot.adapters.parsing.ocr_tesseract import TesseractOcr
+from financial_docs_copilot.adapters.parsing.pdf_layered import LayeredPdfParser
 from financial_docs_copilot.adapters.parsing.pdf_text import PdfTextLayerParser
 from financial_docs_copilot.adapters.persistence.corpus_store import SqlCorpusStore
 from financial_docs_copilot.adapters.persistence.run_store import SqlRunStore
@@ -41,7 +43,7 @@ from financial_docs_copilot.core.config import (
 )
 from financial_docs_copilot.core.ids import IdGenerator
 from financial_docs_copilot.ports.corpus_reader import CorpusReader
-from financial_docs_copilot.ports.corpus_store import CorpusStore
+from financial_docs_copilot.ports.corpus_store import CorpusStore, SyncAlreadyRunning
 from financial_docs_copilot.ports.llm import LLMProvider as LLMPort
 from financial_docs_copilot.ports.run_recorder import RunRecorder
 from financial_docs_copilot.ports.run_store import RunStore
@@ -92,7 +94,7 @@ async def open_corpus(
     sync = CorpusSync(
         corpus_store,
         LocalBlobStorage(settings.storage_root),
-        Parsers(pdf=PdfTextLayerParser(), html=HtmlParser()),
+        build_parsers(),
         clock,
         settings.corpus_base_dir,
     )
@@ -102,9 +104,25 @@ async def open_corpus(
     stack.push_async_callback(service.aclose)
     await service.recover()
     if settings.corpus_sync_on_startup and not await corpus_store.list_versions():
-        job = await service.run_now(None)
-        log.info("corpus_startup_sync", job_id=job.id, status=job.status.value)
+        try:
+            job = await service.run_now(None)
+            log.info("corpus_startup_sync", job_id=job.id, status=job.status.value)
+        except SyncAlreadyRunning as exc:  # another worker is syncing: don't fail to boot
+            log.info("corpus_startup_sync_skipped", running_job_id=exc.job_id)
     return CorpusRuntime(corpus_store, KnowledgeCorpusReader(corpus_store), service)
+
+
+def build_parsers() -> Parsers:
+    """PDF (text layer, OCR fallback when Tesseract is installed) and HTML parsers (ADR-015)."""
+    ocr = TesseractOcr.detect()
+    if ocr is None:
+        log.warning(
+            "ocr_unavailable",
+            detail="tesseract (with 'eng' data) not found; pages without a text layer stay "
+            "empty and are listed for review",
+        )
+    pdf = LayeredPdfParser(PdfTextLayerParser(), ocr)
+    return Parsers(pdf=pdf, html=HtmlParser(), ocr=pdf.ocr_identity)
 
 
 def _manifest_ids(settings: Settings) -> ManifestIds:

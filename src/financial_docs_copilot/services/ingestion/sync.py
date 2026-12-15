@@ -6,10 +6,12 @@ For each manifest version:
   `resolve_in_force` (e.g. a superseded version we haven't obtained).
 * File pinned → bytes come from blob storage (put there by `scripts/fetch_corpus.py`) or the
   entry's `local_path`, and must hash to the pinned value, or nothing is stored.
-* The stored row's ID is derived from (manifest key, sha256, pipeline version). Same bytes and
-  same pipeline → same row → nothing re-parsed; only a changed manifest entry is appended as new
-  metadata. Different bytes, or a new extraction pipeline, → a new row. Old rows are never
-  edited or deleted (INV-14); the newest row per manifest key is current.
+* The stored row's ID is derived from (manifest key, sha256, pipeline version), plus the OCR
+  engine when OCR supplied any page (ADR-015). Same bytes and same pipeline → same row →
+  nothing re-parsed; only a changed manifest entry is appended as new metadata. Different
+  bytes, a new extraction pipeline, or a version first read without OCR and now readable with
+  it → a new row. Old rows are never edited or deleted (INV-14); the newest row per manifest
+  key is current.
 
 Unverified entries are stored like any other but `resolve_in_force` never treats them as in
 force (ADR-007). Cross-references are resolved against the version of the target instrument
@@ -18,6 +20,7 @@ named by the reference's year, or its only version.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -29,12 +32,14 @@ from financial_docs_copilot.domain.corpus import (
     SyncItem,
     SyncOutcome,
     SyncReport,
+    TextSource,
     VersionMetadata,
     VersionRecord,
     current_versions,
+    low_quality_pages,
     transition,
 )
-from financial_docs_copilot.ports.blob_storage import BlobNotFound, BlobStorage
+from financial_docs_copilot.ports.blob_storage import BlobIntegrityError, BlobNotFound, BlobStorage
 from financial_docs_copilot.ports.corpus_store import CorpusStore, NewVersion
 from financial_docs_copilot.ports.parser import DocumentParser, ParseError
 from financial_docs_copilot.services.ingestion.crossrefs import Lookup, path_index
@@ -58,22 +63,33 @@ from financial_docs_copilot.services.ingestion.pipeline import (
 
 # Bump when parsing, segmentation or extraction changes what is stored. A new value makes the
 # next sync create new extraction rows instead of reusing old ones (INV-14).
-PIPELINE_VERSION = "m2.1"
-
-# Pages below this parser-reported quality are listed for human review (ADR-008).
-LOW_QUALITY = 0.5
+PIPELINE_VERSION = "m2.2"
 
 _S = IngestionState
 
 
-def version_row_id(key: str, sha256: str | None) -> str:
-    return stable_id("version", key, sha256 or "no-file", PIPELINE_VERSION)
+def version_row_id(key: str, sha256: str | None, ocr: str | None = None) -> str:
+    """Row ID of a version. `ocr` names the engine ('tesseract 5.5.0') only when OCR supplied
+    at least one page, so re-reading a scan with OCR (or another engine) makes a new row."""
+    if ocr is None:
+        return stable_id("version", key, sha256 or "no-file", PIPELINE_VERSION)
+    return stable_id("version", key, sha256 or "no-file", PIPELINE_VERSION, "ocr", ocr)
+
+
+def _ocr_engine_of(record: VersionRecord) -> str | None:
+    """The OCR identity ('tesseract 5.5.0') a stored row was read with, from its layered
+    parser name/version ('pypdf+tesseract', '5.x+5.5.0'); None for a text-only reading."""
+    name, version = record.parser_name or "", record.parser_version or ""
+    if "+" not in name or "+" not in version:
+        return None
+    return f"{name.split('+', 1)[1]} {version.split('+', 1)[1]}"
 
 
 @dataclass(frozen=True)
 class Parsers:
     pdf: DocumentParser
     html: DocumentParser
+    ocr: str | None = None  # '<engine> <version>' when the PDF parser can OCR, else None
 
     def for_bytes(self, data: bytes) -> tuple[DocumentParser, str] | None:
         head = data[:1024].lstrip().lower()
@@ -109,7 +125,7 @@ def _states(structured: StructuredVersion) -> tuple[tuple[IngestionState, str | 
 
 
 def _low_quality(structured: StructuredVersion) -> tuple[int, ...]:
-    return tuple(p.number for p in structured.pages if (p.quality or 0.0) < LOW_QUALITY)
+    return low_quality_pages(structured.pages)
 
 
 class CorpusSync:
@@ -211,9 +227,29 @@ class CorpusSync:
                 detail=f"pinned {entry.sha256[:12]}…, file is {digest[:12]}…; nothing stored",
             ), None
 
-        row_id = version_row_id(key, digest)
-        existing = await self._store.get_version(row_id)
-        if existing is not None:
+        ocr = self._parsers.ocr
+        if ocr is not None:
+            read_with_ocr = await self._store.get_version(version_row_id(key, digest, ocr))
+            if read_with_ocr is not None:
+                return await self._metadata_only(key, read_with_ocr, metadata), None
+        existing = await self._store.get_version(version_row_id(key, digest))
+        if ocr is None:
+            # Without OCR here, any stored reading of this same file by *this* pipeline is
+            # reused; prefer the one resolved last (an OCR'd reading made on another host), so
+            # it is never re-read worse and metadata lands on the row that is read.
+            same_file = [
+                r
+                for r in await self._store.list_versions(inst.id)
+                if r.manifest_key == key
+                and r.sha256 == digest
+                and r.id == version_row_id(key, digest, _ocr_engine_of(r))
+            ]
+            if same_file:
+                best = max(same_file, key=lambda r: (r.metadata_seq, r.id))
+                return await self._metadata_only(key, best, metadata), None
+        # A row read without OCR is reused unless it has unreadable pages that OCR, now
+        # available, could fill in.
+        if existing is not None and (ocr is None or not existing.low_quality_pages):
             return await self._metadata_only(key, existing, metadata), None
 
         choice = self._parsers.for_bytes(data)
@@ -223,20 +259,41 @@ class CorpusSync:
             ), None
         parser, media_type = choice
         try:
-            document = parser.parse(data)
+            # Off the event loop: OCR of a scanned Act takes minutes.
+            document = await asyncio.to_thread(parser.parse, data)
         except ParseError as exc:
             return SyncItem(
                 manifest_key=key, outcome=SyncOutcome.PARSE_FAILED, detail=str(exc)
             ), None
+        except Exception as exc:  # one odd document fails only its own item
+            return SyncItem(
+                manifest_key=key,
+                outcome=SyncOutcome.PARSE_FAILED,
+                detail=f"parser error ({type(exc).__name__})",  # type only: no document text
+            ), None
+        used_ocr = any(p.source is TextSource.OCR for p in document.pages)
+        row_id = version_row_id(key, digest, ocr if used_ocr else None)
+        if existing is not None and existing.id == row_id:
+            # OCR was tried but supplied no page: nothing new to store.
+            return await self._metadata_only(key, existing, metadata), None
         self._storage.put(data)
-        structured = structure_document(document, version_id=row_id, instrument_id=inst.id)
+        try:
+            structured = structure_document(document, version_id=row_id, instrument_id=inst.id)
+        except Exception as exc:  # one odd document fails only its own item
+            return SyncItem(
+                manifest_key=key,
+                outcome=SyncOutcome.PARSE_FAILED,
+                detail=f"structuring error ({type(exc).__name__})",
+            ), None
         pending = _Pending(key, entry, inst.id, digest, media_type, parser, structured, row_id)
         return SyncItem(manifest_key=key, outcome=SyncOutcome.CREATED), pending
 
     def _load_bytes(self, sha256: str, local_path: str | None) -> bytes | None:
         try:
             return self._storage.get(sha256)
-        except BlobNotFound:
+        except (BlobNotFound, BlobIntegrityError):
+            # A corrupt stored copy fails only this item: fall back to the local file, and
+            # otherwise report it missing (M2 security review S3).
             pass
         if local_path is None:
             return None
@@ -248,11 +305,24 @@ class CorpusSync:
     async def _metadata_only(
         self, key: str, existing: VersionRecord, metadata: VersionMetadata
     ) -> SyncItem:
-        if existing.metadata.fingerprint() == metadata.fingerprint():
+        """Record the manifest entry on the stored row it resolved to, and make that row the
+        current one for its key. Metadata always goes to the row that will be read (M2 review
+        B1): if the row isn't current (an earlier file re-pinned, or a host without OCR), its
+        metadata is re-recorded so it becomes current again."""
+        current = current_versions(
+            [
+                r
+                for r in await self._store.list_versions(existing.instrument_id)
+                if r.manifest_key == key
+            ]
+        )
+        is_current = bool(current) and current[0].id == existing.id
+        unchanged = existing.metadata.fingerprint() == metadata.fingerprint()
+        if is_current and unchanged:
             outcome = SyncOutcome.UNCHANGED
         else:
             await self._store.append_metadata(existing.id, metadata, self._clock.now())
-            outcome = SyncOutcome.METADATA_UPDATED
+            outcome = SyncOutcome.METADATA_UPDATED if is_current else SyncOutcome.REACTIVATED
         return SyncItem(
             manifest_key=key,
             outcome=outcome,

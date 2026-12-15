@@ -14,6 +14,7 @@ from financial_docs_copilot.domain.corpus import (
     FlaggedSpan,
     IngestionState,
     Instrument,
+    ParsedPage,
     Provision,
     SegmentationAnomaly,
     SyncJob,
@@ -21,6 +22,7 @@ from financial_docs_copilot.domain.corpus import (
     SyncStatus,
     VersionMetadata,
     VersionRecord,
+    low_quality_pages,
 )
 from financial_docs_copilot.ports.corpus_store import NewVersion, SyncAlreadyRunning
 
@@ -29,7 +31,7 @@ from financial_docs_copilot.ports.corpus_store import NewVersion, SyncAlreadyRun
 class _Version:
     new: NewVersion
     created_at: datetime
-    metadata: list[tuple[datetime, VersionMetadata]] = field(default_factory=list)
+    metadata: list[tuple[datetime, VersionMetadata, int]] = field(default_factory=list)
     states: list[tuple[datetime, IngestionState]] = field(default_factory=list)
 
 
@@ -40,6 +42,11 @@ class InMemoryCorpusStore:
         self._versions: dict[str, _Version] = {}
         self._provisions: dict[str, Provision] = {}
         self._jobs: dict[str, SyncJob] = {}
+        self._metadata_seq = 0  # store-wide order of metadata entries (like a DB sequence)
+
+    def _next_seq(self) -> int:
+        self._metadata_seq += 1
+        return self._metadata_seq
 
     # ── writes ──
     async def add_instrument(self, instrument: Instrument) -> bool:
@@ -57,7 +64,7 @@ class InMemoryCorpusStore:
             if version.instrument_id not in self._instruments:
                 msg = f"unknown instrument {version.instrument_id}"
                 raise ValueError(msg)
-            row = _Version(version, at, [(at, version.metadata)])
+            row = _Version(version, at, [(at, version.metadata, self._next_seq())])
             row.states = [(at, state) for state, _ in version.states]
             self._versions[version.id] = row
             for p in version.provisions:
@@ -67,7 +74,7 @@ class InMemoryCorpusStore:
         self, version_id: str, metadata: VersionMetadata, at: datetime
     ) -> None:
         async with self._lock:
-            self._versions[version_id].metadata.append((at, metadata))
+            self._versions[version_id].metadata.append((at, metadata, self._next_seq()))
 
     # ── jobs ──
     async def start_job(
@@ -116,7 +123,7 @@ class InMemoryCorpusStore:
     # ── reads ──
     def _record(self, row: _Version) -> VersionRecord:
         new = row.new
-        meta_at, meta = row.metadata[-1]
+        meta_at, meta, meta_seq = row.metadata[-1]
         unresolved = sum(1 for r in new.cross_references if not r.resolved)
         return VersionRecord(
             id=new.id,
@@ -130,9 +137,10 @@ class InMemoryCorpusStore:
             created_at=row.created_at,
             metadata=meta,
             metadata_recorded_at=meta_at,
+            metadata_seq=meta_seq,
             ingestion_state=row.states[-1][1],
             page_count=len(new.pages),
-            low_quality_pages=tuple(p.number for p in new.pages if (p.quality or 0) < 0.5),
+            low_quality_pages=low_quality_pages(new.pages),
             provision_count=len(new.provisions),
             flagged_count=len(new.flagged),
             anomaly_count=len(new.anomalies),
@@ -160,6 +168,10 @@ class InMemoryCorpusStore:
     async def canonical_text(self, version_id: str) -> str | None:
         row = self._versions.get(version_id)
         return row.new.canonical_text if row else None
+
+    async def pages(self, version_id: str) -> Sequence[ParsedPage]:
+        row = self._versions.get(version_id)
+        return tuple(p.model_copy(update={"text": ""}) for p in row.new.pages) if row else ()
 
     async def get_provision(self, provision_id: str) -> Provision | None:
         return self._provisions.get(provision_id)

@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 APP := financial_docs_copilot.main:app
 
-.PHONY: help setup fmt lint typecheck test test-integration check run up down migrate eval graph clean
+.PHONY: help setup fmt lint typecheck test test-integration test-realcorpus corpus-report check run ui up down migrate eval graph clean
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -26,15 +26,24 @@ typecheck: ## mypy --strict on src/
 	uv run mypy
 
 test: ## Unit + architecture tests (no external services)
-	uv run pytest -m "not integration and not eval"
+	uv run pytest -m "not integration and not eval and not realcorpus"
 
 test-integration: ## Tests needing Postgres etc. Run `make up` first
 	uv run pytest -m integration
+
+test-realcorpus: ## M2-AT7/AT8 on the downloaded real corpus (skips without it; OCR needs tesseract)
+	uv run pytest -m realcorpus -rs
+
+corpus-report: ## Ingest the real corpus in memory and write evals/reports/m2_real_corpus.md
+	uv run python scripts/corpus_report.py
 
 check: lint typecheck test ## DEFINITION OF DONE: lint + types + tests
 
 run: ## Start API with reload on http://127.0.0.1:8000 (docs at /docs)
 	uv run uvicorn $(APP) --reload --host 127.0.0.1 --port 8000
+
+ui: ## Streamlit testing screen on http://127.0.0.1:8501 (run `make run` first)
+	PYTHONPATH=. uv run --group ui streamlit run ui/app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
 
 up: ## Start Postgres/pgvector (add --profile worker for Redis)
 	docker compose up -d --wait
@@ -48,7 +57,7 @@ down: ## Stop local services (data volume kept)
 eval: ## Run evaluation suite and write a report to evals/reports/
 	@if uv run python -c "import financial_docs_copilot.evals" 2>/dev/null; then \
 		uv run python -m financial_docs_copilot.evals; \
-	else echo "Eval harness not implemented yet (arrives in milestone M5)."; fi
+	else echo "Eval harness not implemented yet (arrives in milestone M3)."; fi
 
 graph: ## Regenerate docs/generated/graph.md from the compiled agent graph
 	uv run python -m financial_docs_copilot.agents.graph

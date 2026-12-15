@@ -99,10 +99,12 @@ class CorpusSyncService:
             report = await self._sync.run(manifest, hashlib.sha256(raw).hexdigest())
             status = job_status(report)
         except (ManifestError, OSError, UnicodeDecodeError) as exc:
-            status, error = SyncStatus.FAILED, f"manifest problem: {exc}"
+            # Class name only: an OSError message carries server paths (security review N6).
+            status, error = SyncStatus.FAILED, f"manifest problem ({type(exc).__name__})"
         except Exception as exc:  # never leave a job running
             status, error = SyncStatus.FAILED, f"internal error ({type(exc).__name__})"
-            log.exception("corpus_sync_failed", job_id=job_id, error_type=type(exc).__name__)
+            # Type only, no traceback: exception messages can quote document text (INV-15).
+            log.error("corpus_sync_failed", job_id=job_id, error_type=type(exc).__name__)
         await self._store.finish_job(job_id, status, self._clock.now(), report, error)
         payload: dict[str, JsonValue] = {"status": status.value}
         if report is not None:

@@ -94,6 +94,34 @@ async def test_changed_file_creates_a_new_version_and_keeps_the_old(tmp_path: Pa
     assert "live video call" in para2a.text
 
 
+async def test_reverting_the_pin_makes_the_earlier_file_current_again(tmp_path: Path) -> None:
+    """Review finding B1: the newest *created* row stayed current after the pin was reverted,
+    and the revert's metadata went to a row nothing reads."""
+    base, text = _copy_corpus(tmp_path)
+    store = InMemoryCorpusStore()
+    await sync_synthetic(store, tmp_path / "blobs", text, base)
+    (old,) = [r for r in await store.list_versions() if r.manifest_key.startswith("syn-guideline")]
+    html = base / "tests/fixtures/synthetic_regulator/guideline_draft.html"
+    changed = html.read_bytes().replace(b"live video session", b"live video call")
+    html.write_bytes(changed)
+    changed_text = text.replace(old.sha256 or "", hashlib.sha256(changed).hexdigest())
+    await sync_synthetic(store, tmp_path / "blobs", changed_text, base)
+
+    # Revert the pin (the original bytes are still in blob storage) and edit metadata too.
+    reverted = text.replace('"synthetic test data"', '"synthetic test data (edited)"')
+    report = await sync_synthetic(store, tmp_path / "blobs", reverted, base)
+    key = "syn-guideline-onboarding@2026-draft"
+    assert _outcomes(report)[key] is Out.REACTIVATED
+    rows = [r for r in await store.list_versions() if r.manifest_key == key]
+    assert len(rows) == 2  # nothing deleted or overwritten (INV-14)
+    (current,) = current_versions(rows)
+    assert current.id == old.id and current.sha256 == old.sha256
+    assert current.metadata.reuse_terms == "synthetic test data (edited)"
+
+    again = await sync_synthetic(store, tmp_path / "blobs", reverted, base)
+    assert _outcomes(again)[key] is Out.UNCHANGED
+
+
 async def test_manifest_change_is_appended_as_metadata_not_reparsed(tmp_path: Path) -> None:
     store = InMemoryCorpusStore()
     await sync_synthetic(store, tmp_path / "blobs")
@@ -174,3 +202,41 @@ async def test_the_real_manifest_parses_and_reports_missing_files_without_crashi
     report = await sync_synthetic(InMemoryCorpusStore(), tmp_path / "blobs", text, empty_base)
     assert set(_outcomes(report).values()) <= {Out.MISSING_FILE, Out.REGISTERED_WITHOUT_FILE}
     assert any("Anti-Money Laundering Act" in w for w in report.warnings)
+
+
+async def test_a_corrupt_stored_copy_fails_only_its_own_item(tmp_path: Path) -> None:
+    """Security review S3: one corrupt blob used to fail the whole sync job."""
+    base, text = _copy_corpus(tmp_path)
+    await sync_synthetic(InMemoryCorpusStore(), tmp_path / "blobs", text, base)
+    (blob,) = [
+        p
+        for p in (tmp_path / "blobs").rglob("*")
+        if p.is_file() and p.read_bytes().startswith(b"<")  # the HTML guideline
+    ]
+    blob.chmod(0o644)
+    blob.write_bytes(b"<html>tampered</html>")
+    # With the local file gone too, the item is reported missing; the others still ingest.
+    (base / "tests/fixtures/synthetic_regulator/guideline_draft.html").unlink()
+    report = await sync_synthetic(InMemoryCorpusStore(), tmp_path / "blobs", text, base)
+    outcomes = _outcomes(report)
+    assert outcomes["syn-guideline-onboarding@2026-draft"] is Out.MISSING_FILE
+    assert {k for k, o in outcomes.items() if o is Out.CREATED} == FILE_KEYS - {
+        "syn-guideline-onboarding@2026-draft"
+    }
+
+
+async def test_an_unexpected_parser_error_fails_only_its_own_item(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Security review S4: only ParseError was caught, so any other error failed the job."""
+    from financial_docs_copilot.adapters.parsing.html_text import HtmlParser
+
+    def boom(self: HtmlParser, data: bytes) -> None:
+        raise RecursionError("document text must not leak")
+
+    monkeypatch.setattr(HtmlParser, "parse", boom)
+    report = await sync_synthetic(InMemoryCorpusStore(), tmp_path / "blobs")
+    (item,) = [i for i in report.items if i.manifest_key == "syn-guideline-onboarding@2026-draft"]
+    assert item.outcome is Out.PARSE_FAILED
+    assert item.detail == "parser error (RecursionError)"
+    assert _outcomes(report)["syn-act@2024"] is Out.CREATED

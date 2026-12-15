@@ -107,3 +107,47 @@ async def test_search_ranks_in_force_provisions_only(store: InMemoryCorpusStore)
     assert [h.rank for h in hits] == list(range(1, len(hits) + 1))
     texts = " ".join(h.provision.text for h in hits)
     assert "ten years" in texts and "five years after the transaction" not in texts
+
+
+async def test_parent_of_an_amended_paragraph_never_serves_the_old_wording(
+    store: InMemoryCorpusStore,
+) -> None:
+    """Review finding (RAG B1): s.6's full text contained 6.2's superseded "five years"."""
+    reader = KnowledgeCorpusReader(store)
+    parent = await _pid(store, "syn-kyc@2025", "s.6")
+    before = await reader.provision(parent, D("2025-12-31"))
+    assert before is not None and "five years" in before.text  # whole section before amendment
+    after = await reader.provision(parent, D("2026-01-01"))
+    assert after is not None and "five years" not in after.text
+    assert "seven years" not in after.text  # own words only, not the children's text
+    canonical = await store.canonical_text(after.version_id)
+    assert canonical is not None and canonical[after.char_start : after.char_end] == after.text
+
+
+async def test_search_never_returns_superseded_wording_after_an_amendment(
+    store: InMemoryCorpusStore,
+) -> None:
+    reader = KnowledgeCorpusReader(store)
+    # The KYC directive and the Notice amending its 6.2 ("five" → "ten years"). The Act's own
+    # s.7 still says "five years" and is unamended, so it is left out of this check.
+    hits = await reader.search(
+        "transaction records years", ["syn-kyc", "syn-notice-01"], 20, D("2026-06-01")
+    )
+    assert hits
+    assert all("five years" not in h.provision.text for h in hits)
+    assert any("ten years" in h.provision.text for h in hits)
+    before = await reader.search("transaction records years", ["syn-kyc"], 20, D("2025-12-31"))
+    assert any("five years" in h.provision.text for h in before)  # the check isn't vacuous
+
+
+async def test_amended_provision_cross_references_and_ancestors_follow_the_as_of_view(
+    store: InMemoryCorpusStore,
+) -> None:
+    reader = KnowledgeCorpusReader(store)
+    target = await _pid(store, "syn-kyc@2025", "s.6 > 6.2")
+    amended = await reader.provision(target, D("2026-01-01"))
+    assert amended is not None
+    refs_target = await reader.cross_references(target, D("2026-01-01"))
+    refs_notice = await reader.cross_references(amended.provision_id, D("2026-01-01"))
+    assert refs_target == refs_notice  # the amending text's references, not the old ones
+    assert await reader.ancestors(target, D("2026-01-01")) != ()

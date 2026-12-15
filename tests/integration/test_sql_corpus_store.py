@@ -61,6 +61,7 @@ async def test_sql_store_matches_the_memory_store_and_resync_is_a_no_op(
         assert sql.unresolved_reference_count == mem.unresolved_reference_count
         assert sql.low_quality_pages == mem.low_quality_pages
         assert await sql_store.canonical_text(vid) == await memory.canonical_text(vid)
+        assert list(await sql_store.pages(vid)) == list(await memory.pages(vid))
         assert list(await sql_store.provisions(vid)) == list(await memory.provisions(vid))
         assert list(await sql_store.definitions([vid])) == list(await memory.definitions([vid]))
         assert list(await sql_store.flagged_spans(vid)) == list(await memory.flagged_spans(vid))
@@ -124,3 +125,19 @@ async def test_one_running_job_at_a_time_and_idempotent_starts(
     await sql_store.finish_job(next_id, SyncStatus.SUCCEEDED, AT, None, None)
     done = await sql_store.get_job(next_id)
     assert done is not None and done.status is SyncStatus.SUCCEEDED and done.ended_at == AT
+
+
+async def test_metadata_seq_orders_rows_store_wide(
+    sql_store: SqlCorpusStore, tmp_path: Path
+) -> None:
+    """`current_versions` relies on a store-wide metadata order (M2 review B1): a row whose
+    metadata was recorded last must sort after every other row, whatever its creation time."""
+    await sync_synthetic(sql_store, tmp_path / "blobs")
+    rows = await sql_store.list_versions()
+    oldest = min(rows, key=lambda r: r.created_at)
+    await sql_store.append_metadata(oldest.id, oldest.metadata, AT)
+    after = {r.id: r for r in await sql_store.list_versions()}
+    assert after[oldest.id].metadata_seq > max(
+        r.metadata_seq for vid, r in after.items() if vid != oldest.id
+    )
+    assert after[oldest.id].metadata == oldest.metadata  # same content, re-recorded

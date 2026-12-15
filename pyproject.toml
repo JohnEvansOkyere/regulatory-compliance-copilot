@@ -20,6 +20,7 @@ dependencies = [
   "psycopg[binary]>=3.2",
   "pypdf>=5.0",
   "httpx>=0.27",
+  "pypdfium2>=5.15.2",
 ]
 
 [dependency-groups]
@@ -30,6 +31,9 @@ dev = [
   "mypy>=1.11",
   "types-pyyaml>=6.0",
   "reportlab>=4.2",
+]
+ui = [
+    "streamlit>=1.68.0",
 ]
 
 [build-system]
@@ -70,14 +74,21 @@ packages = ["financial_docs_copilot"]
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
+[[tool.mypy.overrides]]
+# pypdfium2 ships no py.typed marker; it is used only in adapters/parsing/pdf_layered.py.
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]   # lets tests import the ui/ testing screen
 addopts = "-ra --strict-markers"
 markers = [
   "integration: needs docker compose services (make up)",
   "graph: end-to-end LangGraph runs with mock providers",
   "eval: runs evaluation datasets; slower, not part of `make test`",
+  "realcorpus: needs the downloaded real corpus (data/corpus/files, git-ignored); skips without it",
 ]
 
 [tool.coverage.run]

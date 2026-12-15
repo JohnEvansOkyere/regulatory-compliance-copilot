@@ -140,6 +140,11 @@ class TextSource(StrEnum):
     HTML = "html"
 
 
+# A page whose parser-reported quality is below this is listed for human review (ADR-008).
+# Text-layer pages report 1.0 or 0.0; OCR pages report Tesseract's mean word confidence.
+LOW_QUALITY_PAGE = 0.5
+
+
 class ParsedPage(DomainModel):
     number: int = Field(ge=1)
     text: str
@@ -150,6 +155,11 @@ class ParsedPage(DomainModel):
         le=1.0,
         description="Parser-reported text quality (OCR confidence); None when not measured",
     )
+
+
+def low_quality_pages(pages: Sequence[ParsedPage]) -> tuple[int, ...]:
+    """Numbers of the pages a human should check: unread or below `LOW_QUALITY_PAGE`."""
+    return tuple(p.number for p in pages if (p.quality or 0.0) < LOW_QUALITY_PAGE)
 
 
 class ParsedDocument(DomainModel):
@@ -165,6 +175,7 @@ class ParsedDocument(DomainModel):
 
 
 class ProvisionKind(StrEnum):
+    SCHEDULE = "schedule"  # SCHEDULE / First Schedule / Annexure A / Appendix 2
     PART = "part"  # PART II
     SECTION = "section"  # 12.
     NUMBERED_PARAGRAPH = "numbered_paragraph"  # Paragraph 7
@@ -376,6 +387,13 @@ class VersionRecord(DomainModel):
     created_at: datetime
     metadata: VersionMetadata
     metadata_recorded_at: datetime
+    metadata_seq: int = Field(
+        ge=0,
+        description=(
+            "Store-wide order of the newest metadata entry. The row of a manifest key that a "
+            "sync resolved last has the highest value, so it is the current row"
+        ),
+    )
     ingestion_state: IngestionState
     page_count: int = 0
     low_quality_pages: tuple[int, ...] = ()
@@ -403,11 +421,18 @@ class VersionRecord(DomainModel):
 
 
 def current_versions(records: Sequence[VersionRecord]) -> list[VersionRecord]:
-    """The newest stored row per manifest key (older rows are kept, never deleted)."""
+    """The current row per manifest key: the one a sync resolved last (older rows are kept,
+    never deleted).
+
+    Every sync appends a metadata entry to the row it resolves when that row isn't already
+    current, so "last resolved" is the row with the newest metadata entry. Insertion time alone
+    would be wrong: re-pinning an earlier file, or a host without OCR re-using the pre-OCR row,
+    must make that row current again (M2 review B1).
+    """
     latest: dict[str, VersionRecord] = {}
     for r in records:
         seen = latest.get(r.manifest_key)
-        if seen is None or (r.created_at, r.id) > (seen.created_at, seen.id):
+        if seen is None or (r.metadata_seq, r.id) > (seen.metadata_seq, seen.id):
             latest[r.manifest_key] = r
     return sorted(latest.values(), key=lambda r: (r.instrument_id, r.manifest_key))
 
@@ -441,6 +466,9 @@ def build_catalogue(
 class SyncOutcome(StrEnum):
     CREATED = "created"  # new content row (first ingest, or the file changed)
     METADATA_UPDATED = "metadata_updated"  # same file, manifest entry changed
+    # An already-stored, non-current row became current again (e.g. the pin was reverted to an
+    # earlier file); its metadata is re-recorded so it is the row a sync resolved last.
+    REACTIVATED = "reactivated"
     UNCHANGED = "unchanged"
     REGISTERED_WITHOUT_FILE = "registered_without_file"  # listed, not obtained yet
     MISSING_FILE = "missing_file"  # a hash is pinned but the file isn't available

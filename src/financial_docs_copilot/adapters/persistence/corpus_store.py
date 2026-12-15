@@ -38,6 +38,7 @@ from financial_docs_copilot.domain.corpus import (
     SyncStatus,
     VersionMetadata,
     VersionRecord,
+    low_quality_pages,
 )
 from financial_docs_copilot.ports.corpus_store import NewVersion, SyncAlreadyRunning
 
@@ -324,7 +325,7 @@ class SqlCorpusStore:
             if not rows:
                 return []
             ids = [r.id for r in rows]
-            meta: dict[str, tuple[datetime, VersionMetadata]] = {}
+            meta: dict[str, tuple[datetime, VersionMetadata, int]] = {}
             for m in (
                 await conn.execute(
                     select(version_metadata)
@@ -335,6 +336,7 @@ class SqlCorpusStore:
                 meta[m.version_id] = (
                     m.recorded_at,
                     VersionMetadata.model_validate(m.metadata_json),
+                    int(m.seq),
                 )
             states: dict[str, IngestionState] = {}
             for e in (
@@ -370,7 +372,7 @@ class SqlCorpusStore:
                 counts[vid]["unresolved"] = int(n)
         out: list[VersionRecord] = []
         for r in rows:
-            recorded_at, metadata = meta[r.id]
+            recorded_at, metadata, metadata_seq = meta[r.id]
             pages = [ParsedPage.model_validate({**p, "text": ""}) for p in r.pages]
             c = counts.get(r.id, {})
             out.append(
@@ -386,9 +388,10 @@ class SqlCorpusStore:
                     created_at=r.created_at,
                     metadata=metadata,
                     metadata_recorded_at=recorded_at,
+                    metadata_seq=metadata_seq,
                     ingestion_state=states[r.id],
                     page_count=len(pages),
-                    low_quality_pages=tuple(p.number for p in pages if (p.quality or 0) < 0.5),
+                    low_quality_pages=low_quality_pages(pages),
                     provision_count=c.get("provisions", 0),
                     flagged_count=c.get("flagged", 0),
                     anomaly_count=c.get("anomalies", 0),
@@ -413,6 +416,13 @@ class SqlCorpusStore:
                 )
             )
         return str(value) if value is not None else None
+
+    async def pages(self, version_id: str) -> Sequence[ParsedPage]:
+        async with self._engine.connect() as conn:
+            value = await conn.scalar(
+                select(instrument_versions.c.pages).where(instrument_versions.c.id == version_id)
+            )
+        return tuple(ParsedPage.model_validate({**p, "text": ""}) for p in value or ())
 
     async def get_provision(self, provision_id: str) -> Provision | None:
         async with self._engine.connect() as conn:
