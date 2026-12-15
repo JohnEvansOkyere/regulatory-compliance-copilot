@@ -4,7 +4,7 @@ Agents: read this first and update it last (AGENTS.md §2). Record only **observ
 What's *built* is tracked here, and what's *understood* is tracked in [LEARNING_PATH.md](LEARNING_PATH.md).
 
 ## Current state
-- **Active milestone:** [M2 — Regulatory corpus ingestion](milestones/M2_corpus_ingestion.md) (not started; needs the owner's manifest verification below)
+- **Active milestone:** [M2 — Regulatory corpus ingestion](milestones/M2_corpus_ingestion.md) (slice 1/3 done; slices 2–3 pending. Real-corpus ingestion needs the owner's manifest verification below)
 - **Last updated:** 2026-12-15
 - **Latest:** **M1 closed (2026-12-15).** All 11 acceptance tests are automated and passing. Independent security and RAG/eval reviews found no blockers. 12 confirmed findings were fixed with regression tests, and 5 are listed under Known gaps. Final gate: `make check` 269 passed, and `make test-integration` 5 passed on Postgres, 3 consecutive runs.
 - **Baseline:** the repo has been re-scoped to **RegComply GH** (a Regulatory Compliance Copilot). Specs, the agent design, and milestones are written. Tooling (uv, ruff, mypy strict, pytest, CI, Makefile) and the architecture fitness tests are in place, and `make check` passes. No application code yet.
@@ -14,7 +14,7 @@ What's *built* is tracked here, and what's *understood* is tracked in [LEARNING_
 |---|---|---|---|---|
 | M0 | Platform foundation | ✅ | 2026-12-14 | M0-AT1…AT8 automated and passing (`make check`: 64 passed, 0 failed); `/health` checked live with uvicorn + curl |
 | M1 | Agent runtime skeleton (6 agents wired) | ✅ | 2026-12-15 | AT1–AT11 automated and passing (`make check` 269 passed; `make test-integration` 5 passed incl. AT7 on Postgres). Live gap run via uvicorn + curl. Security + RAG/eval reviews: 0 blockers; confirmed findings fixed (ADR-013) |
-| M2 | Regulatory corpus ingestion | ⬜ | | |
+| M2 | Regulatory corpus ingestion | 🟨 | 2026-12-15 | Slice 1/3: AT1–AT4 automated and passing on the synthetic corpus (`make check` 374 passed). AT5–AT8 pending (slices 2–3) |
 | M3 | Hybrid retrieval + eval harness | ⬜ | | |
 | M4 | Module A: Knowledge Assistant | ⬜ | | |
 | M5 | Obligation register | ⬜ | | |
@@ -34,7 +34,8 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done (all ATs automated and p
 - [ ] Book 3–5 discovery conversations with compliance staff at fintechs and MFIs (see PRODUCT_BRIEF §Validation plan).
 
 ## Measured results
-_None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. Never paste targets as results._
+- **M2-AT2 (synthetic corpus only, 2026-12-15):** definitions F1 = 1.00 (10 gold), cross-references F1 = 1.00 (24 gold), recorded threshold 0.95. Gold and rules have the same author, so this shows the rules handle the forms in the fixture. It is **not** accuracy on real regulations.
+_Link committed reports in `evals/reports/`. Never paste targets as results._
 
 ## Known gaps / tech debt
 - `starlette.testclient` warns that `httpx` is deprecated in favour of `httpx2`. Harmless for now; revisit when upgrading test deps.
@@ -56,6 +57,11 @@ _None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. 
 - M1 slice 1: prompt IDs in `config/agents.yaml` are pinned, but the prompt files don't exist yet. They arrive with each agent's real implementation (M4+).
 - Uvicorn's own access log isn't routed through structlog/redaction. It logs only method, path and status, but should be unified (NFR-OBS) when request logging is added.
 
+- M2 slice 1: the LLM fallback for definitions/cross-references is not built (rule-based only). Add it behind a port once LLM adapters exist (M4), if the real corpus shows the need.
+- M2 slice 1: the segmenter doesn't yet handle Schedules, "ARRANGEMENT OF SECTIONS" tables of contents, or decimal clauses whose parent section line is missing. Check against the real corpus in slice 3.
+- M2 slice 1: references in front matter (e.g. "Issued under section 3 of …") aren't extracted, because front matter belongs to no provision.
+- M2 slice 1: other instruments are recognised only through the alias table (reference numbers and short titles); "the Act" without an alias stays unresolved by design (INV-04).
+
 ## Backlog
 - Tool argument size limits beyond the per-field ones (e.g. list lengths) once real services land.
 - Makefile `eval` target message says the harness arrives in M5; AGENTS.md says M3. `evals/__main__.py` placeholder now prints M3. Align the Makefile text.
@@ -68,4 +74,5 @@ _None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. 
 | 2026-12-14 | M1 (slice 1/3) | `CaseState` + reducers, domain models (`Role`/`Principal` moved to `domain.access`), `config/agents.yaml` + fail-fast loader (wired into app startup), 17 typed stub tools on synthetic fixtures, `ToolRegistry` (allow-list, role, read-only, injected scope, audited refusals, retry), budgets, `ScriptedMockLLM`, validate→retry→human-review helper, AT10 architecture test. Added `pyyaml` (owner-approved). ADR-010. `make check`: 164 passed | f9da52c |
 | 2026-12-14 | M1 (slice 2/3) | Supervisor + research, citation verifier, policy analysis, gap analysis (`Send` fan-out), monitoring, reporting nodes; HITL gates for findings/tasks/publication; `build_graph` + Mermaid export (`make graph`, `docs/generated/graph.md`); risk rule matrix (domain), citation verification + decision-language guard (services); 27 graph tests. Added `langgraph`. ADR-011. `make check`: 224 passed | b19697c |
 | 2026-12-14 | M1 (slice 3/3) | Alembic `0001` (runs, steps, approvals, append-only audit trigger), `SqlRunStore` + in-memory store, Postgres checkpointer with strict derived serde allow-list, in-process `Runner` (launch, decide, recover), SSE event bus, `/api/v1/runs` + `/api/v1/approvals`, composition root (`bootstrap.py`), demo mock script, integration tests (AT7, crash recovery, store). Dev DB on port 5433. Added `langgraph-checkpoint-postgres`, `sqlalchemy`, `alembic`, `psycopg[binary]`. ADR-012. `make check` 239 passed; `make test-integration` 4 passed (5 consecutive runs) | (this commit) |
+| 2026-12-15 | M2 (slice 1/3) | Domain: knowledge-plane models, ingestion state machine, `resolve_in_force` (conservative: unverified, undated, unknown end and conflicting versions go to review). `DocumentParser` port, pypdf text-layer and stdlib HTML adapters. Services: canonical text (furniture removal, page map), provision segmenter (Part/section/Paragraph/decimal clause/(1)/(a)/(i), sequence checks, marginal headings), definition and cross-reference extractors with alias-based cross-instrument resolution, as-of view with partial amendments. Synthetic "Examplia" corpus (5 instruments, gold labels, reproducible PDFs). M2 spec: migration renumbered `0003`. Added `pypdf`, `reportlab` (dev). `make check` 374 passed | (this commit) |
 | 2026-12-15 | M1 close | `/close-milestone`: independent security and RAG/eval reviews (0 blockers). Fixed: decision-language bypasses (normalisation + more patterns; body sentences and drafted tasks now guarded), fragment/contradicting citations (min quote size, quantity check, quote offsets), abstaining answers keep no claims, obligations filtered by as-of + verified, unsupported 'covered' → unclear with no invented evidence IDs, reports cite only verified evidence, report as-of inherits source run, decision lost on crash between approve and resume (Alembic `0002` stores the decision; recovery replays it), tenant filter in every write, SoD can't be disabled outside dev/test, bounded SSE history. ADR-013. `make check` 269 passed; `make test-integration` 5 passed ×3 | (this commit) |

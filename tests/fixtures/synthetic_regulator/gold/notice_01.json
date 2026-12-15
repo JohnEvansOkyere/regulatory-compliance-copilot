@@ -1,0 +1,47 @@
+{
+ "version_id": "syn-notice-01@2025",
+ "tree": [
+  {
+   "path": "s.1",
+   "label": "1.",
+   "heading": "AMENDMENT"
+  },
+  {
+   "path": "s.1 > 1.1",
+   "label": "1.1",
+   "heading": null
+  },
+  {
+   "path": "s.1 > 1.2",
+   "label": "1.2",
+   "heading": null
+  },
+  {
+   "path": "s.2",
+   "label": "2.",
+   "heading": "ENQUIRIES"
+  },
+  {
+   "path": "s.2 > 2.1",
+   "label": "2.1",
+   "heading": null
+  }
+ ],
+ "definitions": [],
+ "cross_references": [
+  {
+   "from_path": "s.1 > 1.1",
+   "target_instrument_id": "syn-kyc",
+   "external_instrument_ref": null,
+   "target_ref": "s.6 > 6.2",
+   "resolved_path": "s.6 > 6.2"
+  },
+  {
+   "from_path": "s.1 > 1.1",
+   "target_instrument_id": "syn-notice-01",
+   "external_instrument_ref": null,
+   "target_ref": "s.1 > 1.2",
+   "resolved_path": "s.1 > 1.2"
+  }
+ ]
+}

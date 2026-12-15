@@ -20,7 +20,7 @@ cross-references, plus deterministic as-of resolution. Deliver both the syntheti
 - **Parsing:** a `DocumentParser` port, with a PDF text-layer adapter and an HTML adapter (Docling optional per ADR). A **provision segmenter** detects numbering patterns (`PART II`, `12.`, `(3)`, `(b)`, `4.2.1`, `Paragraph 7`), builds the tree, and normalises paths. Unrecognised spans are flagged.
 - **Definitions and cross-references:** extractors (regex/grammar first, with an LLM fallback behind the port), resolving references to provision IDs within and across instruments.
 - **Domain:** `versioning.resolve_in_force(instrument_ids, as_of)` honours status, effective dates, supersedes/amends/revokes relations, and partial amendments.
-- **Persistence:** Alembic `0002`: knowledge-plane tables from `docs/DATA_MODEL.md`.
+- **Persistence:** Alembic `0003` (`0002` was used by the M1 close-out): knowledge-plane tables from `docs/DATA_MODEL.md`.
 - **API:** `POST /corpus/sync` (admin, idempotent), `GET /instruments`, `GET /instruments/{id}/versions`, `GET /provisions/{id}`.
 - **Tools made real:** `get_provision`, `get_ancestors`, `get_definition`, `follow_cross_reference`.
 

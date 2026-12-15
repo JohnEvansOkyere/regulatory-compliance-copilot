@@ -1,0 +1,18 @@
+# Synthetic regulator corpus: "Central Bank of Examplia"
+
+**Fictional.** Examplia, its central bank, its Act 9001 and every provision here are invented
+test data. They are not real law and don't describe any real institution (INV-02, INV-04).
+
+| File | What it exercises |
+|---|---|
+| `sources/act.md` | An Act: Parts, marginal headings, `12. (1)` on one line, `(a)`–`(i)` then roman `(i)`/`(ii)` under letter `(i)`, quoted definitions (one scoped to a section), internal and external cross-references, a page break mid-section |
+| `sources/kyc_v1.md`, `kyc_v2.md` | A KYC Directive in two versions. v2 tightens 4.1 (verify *before*, not within 14 days) and 6.1 (5 → 7 years), inserts section 5 and renumbers record keeping 5 → 6 and sanctions 6 → 7. Decimal clauses `4.2.1`, cross-instrument references |
+| `sources/notice_01.md` | An amending Notice that replaces paragraph 6.2 of v2 from 1 January 2026 (partial amendment) |
+| `guideline_draft.html` | A draft Guideline in HTML with `Paragraph N` numbering: drafts are never in force |
+| `catalog.json` | Versions, dates, relations and the alias table used by the tests (two catalogue-only circulars test revocation and unknown dates) |
+| `gold/*.json` | Hand-written gold labels: tree (path, label, heading), definitions (term, path, scope) and cross-references (target and resolution) |
+| `pdf/*.pdf` | Generated from `sources/` by `uv run python scripts/build_synthetic_corpus.py` (reproducible; a test fails if they are stale) |
+
+Gold labels were written from the source text before the extractors existed. They come from the
+same author as the rules, so scores on this corpus show the rules handle these forms; they are
+**not** an accuracy measure for real regulations (INV-17).

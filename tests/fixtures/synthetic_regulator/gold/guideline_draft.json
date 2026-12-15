@@ -1,0 +1,53 @@
+{
+ "version_id": "syn-guideline-onboarding@2026-draft",
+ "tree": [
+  {
+   "path": "para.1",
+   "label": "Paragraph 1",
+   "heading": "Purpose"
+  },
+  {
+   "path": "para.2",
+   "label": "Paragraph 2",
+   "heading": "Remote verification"
+  },
+  {
+   "path": "para.2 > (a)",
+   "label": "(a)",
+   "heading": null
+  },
+  {
+   "path": "para.2 > (b)",
+   "label": "(b)",
+   "heading": null
+  },
+  {
+   "path": "para.3",
+   "label": "Paragraph 3",
+   "heading": "Interpretation"
+  }
+ ],
+ "definitions": [
+  {
+   "term": "remote onboarding",
+   "path": "para.3",
+   "scope_path": null
+  }
+ ],
+ "cross_references": [
+  {
+   "from_path": "para.1",
+   "target_instrument_id": "syn-kyc",
+   "external_instrument_ref": null,
+   "target_ref": "s.4 > 4.1",
+   "resolved_path": "s.4 > 4.1"
+  },
+  {
+   "from_path": "para.2 > (b)",
+   "target_instrument_id": "syn-kyc",
+   "external_instrument_ref": null,
+   "target_ref": "s.6 > 6.1",
+   "resolved_path": "s.6 > 6.1"
+  }
+ ]
+}

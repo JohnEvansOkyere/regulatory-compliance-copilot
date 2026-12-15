@@ -1,0 +1,367 @@
+{
+ "version_id": "syn-act@2024",
+ "tree": [
+  {
+   "path": "Part I",
+   "label": "PART I",
+   "heading": "PRELIMINARY"
+  },
+  {
+   "path": "Part I > s.1",
+   "label": "1.",
+   "heading": "Application"
+  },
+  {
+   "path": "Part I > s.1 > (1)",
+   "label": "(1)",
+   "heading": null
+  },
+  {
+   "path": "Part I > s.1 > (2)",
+   "label": "(2)",
+   "heading": null
+  },
+  {
+   "path": "Part I > s.2",
+   "label": "2.",
+   "heading": "Interpretation"
+  },
+  {
+   "path": "Part II",
+   "label": "PART II",
+   "heading": "LICENSING"
+  },
+  {
+   "path": "Part II > s.3",
+   "label": "3.",
+   "heading": "Licence requirement"
+  },
+  {
+   "path": "Part II > s.3 > (1)",
+   "label": "(1)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.3 > (2)",
+   "label": "(2)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.3 > (2)(a)",
+   "label": "(a)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.3 > (2)(b)",
+   "label": "(b)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.3 > (2)(c)",
+   "label": "(c)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.3 > (2)(d)",
+   "label": "(d)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.3 > (3)",
+   "label": "(3)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.4",
+   "label": "4.",
+   "heading": "Conditions of licence"
+  },
+  {
+   "path": "Part II > s.4 > (1)",
+   "label": "(1)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.4 > (2)",
+   "label": "(2)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.4 > (3)",
+   "label": "(3)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.5",
+   "label": "5.",
+   "heading": "Revocation of licence"
+  },
+  {
+   "path": "Part II > s.5 > (1)",
+   "label": "(1)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.5 > (1)(a)",
+   "label": "(a)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.5 > (1)(b)",
+   "label": "(b)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.5 > (1)(c)",
+   "label": "(c)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.5 > (2)",
+   "label": "(2)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.5 > (2)(a)",
+   "label": "(a)",
+   "heading": null
+  },
+  {
+   "path": "Part II > s.5 > (2)(b)",
+   "label": "(b)",
+   "heading": null
+  },
+  {
+   "path": "Part III",
+   "label": "PART III",
+   "heading": "CUSTOMER PROTECTION AND RECORDS"
+  },
+  {
+   "path": "Part III > s.6",
+   "label": "6.",
+   "heading": "Customer identification"
+  },
+  {
+   "path": "Part III > s.6 > (1)",
+   "label": "(1)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)",
+   "label": "(2)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(a)",
+   "label": "(a)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(b)",
+   "label": "(b)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(c)",
+   "label": "(c)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(d)",
+   "label": "(d)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(e)",
+   "label": "(e)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(f)",
+   "label": "(f)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(g)",
+   "label": "(g)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(h)",
+   "label": "(h)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(i)",
+   "label": "(i)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(i)(i)",
+   "label": "(i)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (2)(i)(ii)",
+   "label": "(ii)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.6 > (3)",
+   "label": "(3)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.7",
+   "label": "7.",
+   "heading": "Record keeping"
+  },
+  {
+   "path": "Part III > s.7 > (1)",
+   "label": "(1)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.7 > (2)",
+   "label": "(2)",
+   "heading": null
+  },
+  {
+   "path": "Part III > s.8",
+   "label": "8.",
+   "heading": "Administrative penalties"
+  },
+  {
+   "path": "Part III > s.9",
+   "label": "9.",
+   "heading": "Exemptions"
+  }
+ ],
+ "definitions": [
+  {
+   "term": "bank",
+   "path": "Part I > s.2",
+   "scope_path": null
+  },
+  {
+   "term": "Central Bank",
+   "path": "Part I > s.2",
+   "scope_path": null
+  },
+  {
+   "term": "customer",
+   "path": "Part I > s.2",
+   "scope_path": null
+  },
+  {
+   "term": "director",
+   "path": "Part I > s.2",
+   "scope_path": null
+  },
+  {
+   "term": "condition",
+   "path": "Part II > s.4 > (2)",
+   "scope_path": "Part II > s.4"
+  }
+ ],
+ "cross_references": [
+  {
+   "from_path": "Part I > s.1 > (2)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.9",
+   "resolved_path": "Part III > s.9"
+  },
+  {
+   "from_path": "Part I > s.2",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.3",
+   "resolved_path": "Part II > s.3"
+  },
+  {
+   "from_path": "Part II > s.4 > (3)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.4 > (1)",
+   "resolved_path": "Part II > s.4 > (1)"
+  },
+  {
+   "from_path": "Part II > s.4 > (3)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.8",
+   "resolved_path": "Part III > s.8"
+  },
+  {
+   "from_path": "Part II > s.5 > (1)(a)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.4 > (1)",
+   "resolved_path": "Part II > s.4 > (1)"
+  },
+  {
+   "from_path": "Part II > s.5 > (2)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.5 > (1)",
+   "resolved_path": "Part II > s.5 > (1)"
+  },
+  {
+   "from_path": "Part III > s.6 > (2)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.6 > (1)",
+   "resolved_path": "Part III > s.6 > (1)"
+  },
+  {
+   "from_path": "Part III > s.6 > (3)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.6 > (2)(a)",
+   "resolved_path": "Part III > s.6 > (2)(a)"
+  },
+  {
+   "from_path": "Part III > s.7 > (2)",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.7 > (1)",
+   "resolved_path": "Part III > s.7 > (1)"
+  },
+  {
+   "from_path": "Part III > s.8",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.6",
+   "resolved_path": "Part III > s.6"
+  },
+  {
+   "from_path": "Part III > s.8",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.7",
+   "resolved_path": "Part III > s.7"
+  },
+  {
+   "from_path": "Part III > s.8",
+   "target_instrument_id": null,
+   "external_instrument_ref": "Act 992",
+   "target_ref": "s.4",
+   "resolved_path": null
+  },
+  {
+   "from_path": "Part III > s.9",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.6 > (2)(i)",
+   "resolved_path": "Part III > s.6 > (2)(i)"
+  },
+  {
+   "from_path": "Part III > s.9",
+   "target_instrument_id": "syn-act",
+   "external_instrument_ref": null,
+   "target_ref": "s.15",
+   "resolved_path": null
+  }
+ ]
+}
