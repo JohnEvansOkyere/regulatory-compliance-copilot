@@ -125,6 +125,7 @@ class RetrievedEvidence(DomainModel):
     role: EvidenceRole
     rank: int = Field(ge=1)
     unit_id: str | None = None
+    heading: str | None = Field(default=None, description="The provision's own heading")
     breadcrumb: tuple[str, ...] = Field(
         default=(), description="Ancestor labels and headings, outermost first"
     )

@@ -2,11 +2,13 @@
 
 `0001`/`0002`: agent runs, steps, approvals, audit events (tenant plane: `tenant_id NOT NULL`).
 `0003`: the knowledge plane (public regulatory corpus: `visibility='public'`, `tenant_id NULL`,
-INV-13). Alembic migrations are the source of truth for the schema.
+INV-13). `0004`: the retrieval index (units, vectors, traces).
+Alembic migrations are the source of truth for the schema.
 """
 
 from __future__ import annotations
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Column,
@@ -22,7 +24,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 
 metadata = MetaData()
 
@@ -277,4 +279,48 @@ KNOWLEDGE_APPEND_ONLY = (
     "cross_references",
     "flagged_spans",
     "segmentation_anomalies",
+)
+
+EMBEDDING_DIM = 384  # vector(384) in 0004: bge-small-en-v1.5 and the 384-d hash mock
+
+retrieval_units = Table(
+    "retrieval_units",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("strategy", String(32), nullable=False),
+    Column("visibility", String(16), nullable=False),
+    Column("tenant_id", Text),
+    Column("instrument_id", Text, nullable=False),
+    Column("version_id", Text, nullable=False),
+    Column("provision_id", Text, nullable=False),
+    Column("provision_ids", ARRAY(Text), nullable=False),
+    Column("path", Text, nullable=False),
+    Column("ref_path", Text, nullable=False),
+    Column("page", Integer),
+    Column("char_start", Integer, nullable=False),
+    Column("char_end", Integer, nullable=False),
+    Column("part", Integer, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("header", Text),
+    Column("content_hash", Text, nullable=False),
+    Column("tsv", TSVECTOR),  # generated in the database; never written
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+retrieval_unit_vectors = Table(
+    "retrieval_unit_vectors",
+    metadata,
+    Column("unit_id", Text, ForeignKey("retrieval_units.id"), primary_key=True),
+    Column("model", Text, primary_key=True),
+    Column("embedding", Vector(EMBEDDING_DIM), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+retrieval_traces = Table(
+    "retrieval_traces",
+    metadata,
+    Column("trace_id", Text, primary_key=True),
+    Column("tenant_id", Text, nullable=False),
+    Column("trace", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
 )

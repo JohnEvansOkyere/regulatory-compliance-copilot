@@ -13,22 +13,26 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from financial_docs_copilot.domain.retrieval import RetrievalUnit, UnitStrategy
+from financial_docs_copilot.domain.retrieval import RetrievalTrace, RetrievalUnit, UnitStrategy
 
 
 @dataclass(frozen=True)
 class SearchScope:
     """Which units a search may consider.
 
-    A unit is in scope when it has `strategy`, it is public or belongs to `tenant_id`, its
-    version is in `version_ids`, and none of its `provision_ids` is excluded (superseded by an
-    amendment, uncertain, or on a low-quality OCR page on the as-of date).
+    A unit is in scope when it has `strategy`, none of its `provision_ids` is excluded
+    (superseded by an amendment, uncertain, or on a low-quality OCR page on the as-of date), and
+    either it is **public** with its version in `version_ids` (in force on the as-of date), or
+    it is **tenant-private, belongs to `tenant_id`**, and its version is in
+    `tenant_version_ids` (the tenant's current policy versions, from M6). The tenant check is
+    applied even when a version ID is listed, so a wrong version list can't leak (INV-13).
     """
 
     strategy: UnitStrategy
     tenant_id: str
     version_ids: frozenset[str]
     excluded_provision_ids: frozenset[str] = frozenset()
+    tenant_version_ids: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -97,4 +101,14 @@ class RetrievalIndex(Protocol):
         """In-scope units whose `ref_path` is a target or lies inside one (`ref_path` starts
         with the target followed by " > " or "("), in (version, char_start) order. Used by
         direct provision-reference lookup, which matches paths, not text."""
+        ...
+
+
+class RetrievalTraceStore(Protocol):
+    """Append-only store of retrieval traces (INV-12). Reads are tenant-scoped (INV-13)."""
+
+    async def save(self, trace: RetrievalTrace) -> None: ...
+
+    async def get(self, trace_id: str, tenant_id: str) -> RetrievalTrace | None:
+        """The trace, or None if unknown *or* owned by another tenant (never revealed)."""
         ...

@@ -85,10 +85,13 @@ class ContextBuilder:
             retrieval_trace_id=self._trace_id,
         )
 
-    async def breadcrumb(self, unit: RetrievalUnit) -> tuple[str, ...]:
+    async def location(self, unit: RetrievalUnit) -> tuple[str | None, tuple[str, ...]]:
+        """The unit's provision heading and its ancestors' labels and headings."""
         by_id = {p.id: p for p in await self.provisions(unit.version_id)}
         p = by_id.get(unit.provision_id)
-        return breadcrumb(p, by_id) if p is not None else ()
+        if p is None:
+            return None, ()
+        return p.heading, breadcrumb(p, by_id)
 
     async def _definitions(
         self, unit: RetrievalUnit, rank: int, taken: set[str]

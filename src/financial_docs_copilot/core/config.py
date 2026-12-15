@@ -111,8 +111,10 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_api_key: SecretStr = SecretStr("")
     embedding_provider: EmbeddingProvider = EmbeddingProvider.MOCK
+    # Empty = the provider's default (local: BAAI/bge-small-en-v1.5; ADR-019).
     embedding_model: str = ""
     reranker_provider: RerankerProvider = RerankerProvider.NONE
+    reranker_model: str = ""  # empty = cross-encoder/ms-marco-MiniLM-L-6-v2 (local)
     parser_provider: ParserProvider = ParserProvider.LOCAL
     vector_store: VectorStore = VectorStore.PGVECTOR
 
@@ -135,6 +137,9 @@ class Settings(BaseSettings):
     # Sync the manifest at startup when the corpus store holds no versions yet.
     corpus_sync_on_startup: bool = True
     source_fetch_enabled: bool = False
+
+    # Retrieval (M3). Query-expansion glossary: reviewed configuration, never model output.
+    glossary_path: Path = Path("./config/glossary.yaml")
 
     # Uploads
     max_upload_mb: PositiveInt = 25

@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from financial_docs_copilot.domain.retrieval import (
+    RetrievalTrace,
     RetrievalUnit,
     UnitStrategy,
     Visibility,
@@ -42,11 +43,11 @@ class _Collection:
 def in_scope(unit: RetrievalUnit, scope: SearchScope) -> bool:
     if unit.strategy is not scope.strategy:
         return False
-    if unit.visibility is Visibility.TENANT and unit.tenant_id != scope.tenant_id:
+    if any(p in scope.excluded_provision_ids for p in unit.provision_ids):
         return False
-    if unit.version_id not in scope.version_ids:
-        return False
-    return not any(p in scope.excluded_provision_ids for p in unit.provision_ids)
+    if unit.visibility is Visibility.PUBLIC:
+        return unit.tenant_id is None and unit.version_id in scope.version_ids
+    return unit.tenant_id == scope.tenant_id and unit.version_id in scope.tenant_version_ids
 
 
 class InMemoryRetrievalIndex:
@@ -143,3 +144,18 @@ class InMemoryRetrievalIndex:
             if in_scope(u, scope) and any(within_reference(u.ref_path, t) for t in targets)
         ]
         return sorted(found, key=lambda u: (u.version_id, u.char_start, u.part))
+
+
+class InMemoryRetrievalTraceStore:
+    def __init__(self, limit: int = 10_000) -> None:
+        self._traces: dict[str, RetrievalTrace] = {}
+        self._limit = limit
+
+    async def save(self, trace: RetrievalTrace) -> None:
+        if len(self._traces) >= self._limit:  # bounded: drop the oldest
+            self._traces.pop(next(iter(self._traces)))
+        self._traces[trace.trace_id] = trace
+
+    async def get(self, trace_id: str, tenant_id: str) -> RetrievalTrace | None:
+        trace = self._traces.get(trace_id)
+        return trace if trace is not None and trace.tenant_id == tenant_id else None

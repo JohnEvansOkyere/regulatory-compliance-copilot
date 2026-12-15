@@ -20,7 +20,9 @@ The HTTP status is always authoritative. New codes may be added without a versio
 - `GET /api/v1/corpus/sync/{job_id}` (admin): job status (`running | succeeded | completed_with_issues | failed`), the per-version sync report, and a safe error message (added in M2, ADR-014)
 - `GET /api/v1/instruments?issuer=&type=&status=&as_of=` · `GET /api/v1/instruments/{id}/versions`
 - `GET /api/v1/provisions/{id}` (with ancestors, definitions in scope, and cross-references)
-- `POST /api/v1/search` → ranked evidence with provenance + `retrieval_trace_id` (no generation)
+- `POST /api/v1/search` (any role) → ranked evidence with provenance + `retrieval_trace_id` (no generation). Implemented in M3 (ADR-019):
+  - Body `{query (1–2000 chars), as_of? (default: today, UTC), instrument_ids? (≤50), top_k? (1–50, default 10)}`; unknown fields → 422, so the tenant can't be set in the body (it comes from the token).
+  - Response `{retrieval_trace_id, as_of, hits[], context[], note}`. Each item: `role` (`hit | definition | cross_reference`), `rank`, `evidence_id`, `instrument_id`, `version_id`, `provision_id`, `path`, `heading`, `breadcrumb[]`, `page`, `char_start`, `char_end`, `text` (verbatim), `matched_reference`, `via` (context: the hit that brought it in). Only provisions in force on `as_of`. Ranks order results; no score or confidence is returned (INV-09).
 
 ## Module A: Knowledge Assistant
 - `POST /api/v1/conversations` · `POST /api/v1/conversations/{id}/ask` `{question, as_of?, scope?}` → answer contract (`docs/RAG_DESIGN.md` §4), streamed via SSE with `?stream=true`
@@ -44,6 +46,7 @@ The HTTP status is always authoritative. New codes may be added without a versio
 - `GET /api/v1/runs/{id}` (status, steps, tools, tokens, cost, timing) · `GET /api/v1/runs/{id}/events` (SSE)
 - `POST /api/v1/runs` **(dev/test only, M1; 404 elsewhere; analyst+)** `{request: {kind: qa|gap_analysis|change_analysis|report, ...}, as_of?}` + required `Idempotency-Key` → `202 {run_id, status}`. A replay returns the same run with `Idempotent-Replayed: true`. The same key with a different body is 409 `idempotency_conflict`. A report whose source run isn't a completed run of the right type is 409. A report run uses its source run's `as_of`; passing a different one is 422.
 - `GET /api/v1/runs/{id}` returns IDs, enums, counts and timings only: steps (`node, mode, kind, tool, model, prompt_version, tokens_in/out, latency_ms, outcome, item_id`), totals, budget, and a summary (plan, findings' coverage/risk/review status, task and approval IDs, error codes). Never document text or model output.
+- `GET /api/v1/runs/{id}/answer` **(dev/test only, ADR-018; 404 elsewhere; viewer+)**: a Q&A run's question, claims with citations, and evidence items (public regulatory text + provenance + verification status). Non-Q&A run → 409. Testing-screen aid until the conversations endpoint (M4).
 - SSE events: `status`, `node`, `approval`. Each has a `seq`, and the stream ends when the run pauses for a human or finishes.
 - `GET /api/v1/approvals?status=pending` · `POST /api/v1/approvals/{id}` `{decision: approve|reject|edit, edits?, reason}` (compliance_officer). Resumes the paused graph.
   - Approval IDs look like `<interrupt>:<run_id>`. Listing needs analyst+. Deciding needs compliance_officer+ (else 403). Refusals for `wrong_tenant` or `segregation_of_duties` are 403, and `reason_required`, `invalid_edit` or `decision_not_supported` are 422, each with `details.reason`. An already-decided approval is 409. Edits: `{item_id, field, value}` on editable fields only (findings: coverage, suggested_risk, suggested_action, rationale; tasks: title, description, owner_department).

@@ -17,6 +17,7 @@ from financial_docs_copilot.agents.state import CaseState
 from financial_docs_copilot.domain.access import Principal
 from financial_docs_copilot.ports.corpus_reader import CorpusReader
 from financial_docs_copilot.ports.fixtures import FixtureSource
+from financial_docs_copilot.services.retrieval.pipeline import RetrievalService
 
 # Names a tool's arguments must never contain: they are injected from the run context.
 SCOPE_FIELDS: frozenset[str] = frozenset(
@@ -55,7 +56,10 @@ class ToolContext(BaseModel):
 class ToolDeps:
     """Backends the tools use. `corpus` is the ingested regulatory corpus (M2). `fixtures` holds
     placeholder data for tools whose services arrive later (obligation register M5, change
-    analysis M7, tenant policies M6); its records point into the corpus by reference."""
+    analysis M7, tenant policies M6); its records point into the corpus by reference.
+    `retrieval` is the M3 hybrid search; without it `search_provisions` falls back to the
+    corpus reader's keyword stand-in."""
 
     fixtures: FixtureSource
     corpus: CorpusReader
+    retrieval: RetrievalService | None = None

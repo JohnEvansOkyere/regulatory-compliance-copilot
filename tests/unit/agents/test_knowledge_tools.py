@@ -122,3 +122,51 @@ async def test_a_provision_not_in_force_is_absent_not_invented(
         AGENT, "get_provision", {"provision_id": draft}, _ctx("2030-01-01")
     )
     assert isinstance(found.result, GetProvisionResult) and found.result.provision is None
+
+
+async def test_search_provisions_uses_hybrid_retrieval_scoped_by_the_run(
+    agents_config: AgentsConfig,
+    tracer: Tracer,
+    fixtures: SpyFixtureSource,
+    corpus: InMemoryCorpusStore,
+) -> None:
+    # M3: the tool runs the retrieval pipeline. The as-of date and tenant come from the run
+    # context (INV-13); the amended KYC 6.2 is served as the Notice's text after 2026-01-01.
+    from financial_docs_copilot.adapters.retrieval.hash_embeddings import HashEmbeddings
+    from financial_docs_copilot.adapters.retrieval.memory_index import (
+        InMemoryRetrievalIndex,
+        InMemoryRetrievalTraceStore,
+    )
+    from financial_docs_copilot.core.ids import SequentialIdGenerator
+    from financial_docs_copilot.services.retrieval.pipeline import RetrievalService
+
+    traces = InMemoryRetrievalTraceStore()
+    retrieval = RetrievalService(
+        corpus,
+        InMemoryRetrievalIndex(),
+        SequentialIdGenerator("r"),
+        embeddings=HashEmbeddings(),
+        traces=traces,
+    )
+    registry = ToolRegistry(
+        tool_catalog().values(),
+        agents_config,
+        tracer=tracer,
+        deps=ToolDeps(fixtures=fixtures, corpus=KnowledgeCorpusReader(corpus), retrieval=retrieval),
+        backoff=_no_backoff,
+    )
+    q = {"query": "how long must a bank keep transaction records", "top_k": 5}
+    before = await registry.invoke(AGENT, "search_provisions", q, _ctx("2025-12-31"))
+    after = await registry.invoke(AGENT, "search_provisions", q, _ctx("2026-01-01"))
+    assert isinstance(before.result, SearchProvisionsResult)
+    assert isinstance(after.result, SearchProvisionsResult)
+    assert any(h.path == "s.6 > 6.2" for h in before.result.hits)
+    assert not any(
+        h.instrument_id == "syn-kyc" and h.path == "s.6 > 6.2" for h in after.result.hits
+    )
+    assert any(h.instrument_id == "syn-notice-01" for h in after.result.hits)
+    trace_id = after.result.retrieval_trace_id
+    assert trace_id is not None
+    saved = await traces.get(trace_id, "tenant-a")
+    assert saved is not None and saved.as_of == date(2026, 1, 1)
+    assert await traces.get(trace_id, "tenant-b") is None

@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from financial_docs_copilot import __version__
 from financial_docs_copilot.agents.config import load_agents_config
 from financial_docs_copilot.agents.tools.stubs import tool_catalog
-from financial_docs_copilot.api import approvals, corpus, health, runs
+from financial_docs_copilot.api import approvals, corpus, health, runs, search
 from financial_docs_copilot.bootstrap import open_runtime
 from financial_docs_copilot.core.clock import Clock, SystemClock
 from financial_docs_copilot.core.config import Settings
@@ -79,6 +79,7 @@ def create_app(
     app.include_router(runs.router)
     app.include_router(approvals.router)
     app.include_router(corpus.router)
+    app.include_router(search.router)
     return app
 
 

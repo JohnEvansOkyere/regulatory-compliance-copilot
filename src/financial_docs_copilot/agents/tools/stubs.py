@@ -66,6 +66,7 @@ from financial_docs_copilot.domain.access import Role
 from financial_docs_copilot.domain.changes import ObligationChange
 from financial_docs_copilot.domain.obligations import ObligationRef
 from financial_docs_copilot.domain.policies import PolicySegmentRef
+from financial_docs_copilot.domain.retrieval import RetrievalRequest
 
 Record = Mapping[str, JsonValue]
 
@@ -128,6 +129,32 @@ async def search_provisions(
     args: SearchProvisionsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> SearchProvisionsResult:
     """Search regulatory provisions in force on the run's as-of date."""
+    if deps.retrieval is not None:
+        # Scope (as-of, tenant) comes from the run context, never from the model (INV-13).
+        result = await deps.retrieval.search(
+            RetrievalRequest(
+                query=args.query,
+                as_of=ctx.as_of,
+                tenant_id=ctx.tenant_id,
+                instrument_ids=tuple(args.instrument_ids),
+                config=deps.retrieval.default_config(top_k=args.top_k),
+            )
+        )
+        return SearchProvisionsResult(
+            hits=[
+                ProvisionHit(
+                    provision_id=h.evidence.provenance.provision_id,
+                    instrument_id=h.evidence.provenance.instrument_id,
+                    version_id=h.evidence.provenance.version_id,
+                    path=h.evidence.provenance.provision_path,
+                    heading=h.heading,
+                    snippet=h.evidence.text[:280],
+                    rank=h.rank,
+                )
+                for h in result.hits
+            ],
+            retrieval_trace_id=result.trace.trace_id,
+        )
     found = await deps.corpus.search(args.query, args.instrument_ids, args.top_k, ctx.as_of)
     hits = [
         ProvisionHit(

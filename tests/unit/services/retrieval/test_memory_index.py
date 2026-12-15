@@ -75,10 +75,17 @@ async def test_tenant_units_are_visible_only_to_their_tenant() -> None:
         unit("a", "customer records policy", tenant="t-a"),
         unit("b", "customer records policy", tenant="t-b"),
     )
-    found = {s.unit_id for s in await idx.lexical("customer records", scope({"v1"}, "t-a"), 10)}
+
+    # Both tenants' policy versions are listed: the tenant check alone must keep b from a.
+    def sc(tenant: str) -> SearchScope:
+        return SearchScope(S, tenant, frozenset({"v1"}), tenant_version_ids=frozenset({"v1"}))
+
+    found = {s.unit_id for s in await idx.lexical("customer records", sc("t-a"), 10)}
     assert found == {"pub", "a"}
-    refs = {u.id for u in await idx.by_reference(["s.1"], scope({"v1"}, "t-b"))}
+    refs = {u.id for u in await idx.by_reference(["s.1"], sc("t-b"))}
     assert refs == {"pub", "b"}
+    # Without the tenant's policy versions in scope, tenant units aren't returned at all.
+    assert {s.unit_id for s in await idx.lexical("customer records", scope({"v1"}), 10)} == {"pub"}
 
 
 async def test_excluded_provisions_are_never_returned() -> None:

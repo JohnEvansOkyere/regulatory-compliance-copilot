@@ -16,7 +16,7 @@ from financial_docs_copilot.services.retrieval.tokens import terms
 
 
 class HashEmbeddings:
-    def __init__(self, dim: int = 256) -> None:
+    def __init__(self, dim: int = 384) -> None:  # 384 = the Postgres vector column
         if dim < 8:
             msg = "dim must be >= 8"
             raise ValueError(msg)

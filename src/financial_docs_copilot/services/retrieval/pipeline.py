@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from financial_docs_copilot.core.ids import IdGenerator
 from financial_docs_copilot.domain.retrieval import (
     ExpansionKind,
+    RetrievalConfig,
     RetrievalRequest,
     RetrievalResult,
     RetrievalTrace,
@@ -25,7 +26,12 @@ from financial_docs_copilot.domain.retrieval import (
     within_reference,
 )
 from financial_docs_copilot.ports.corpus_store import CorpusStore
-from financial_docs_copilot.ports.retrieval import Embeddings, Reranker, RetrievalIndex
+from financial_docs_copilot.ports.retrieval import (
+    Embeddings,
+    Reranker,
+    RetrievalIndex,
+    RetrievalTraceStore,
+)
 from financial_docs_copilot.services.corpus_reader import corpus_scope
 from financial_docs_copilot.services.retrieval.context import ContextBuilder
 from financial_docs_copilot.services.retrieval.expansion import EMPTY_GLOSSARY, Glossary
@@ -61,7 +67,9 @@ class RetrievalService:
         embeddings: Embeddings | None = None,
         reranker: Reranker | None = None,
         glossary: Glossary = EMPTY_GLOSSARY,
+        traces: RetrievalTraceStore | None = None,
     ) -> None:
+        self._traces = traces
         self._store = store
         self._index = index
         self._ids = ids
@@ -73,6 +81,15 @@ class RetrievalService:
     @property
     def indexer(self) -> RetrievalIndexer:
         return self._indexer
+
+    def default_config(self, top_k: int = 10) -> RetrievalConfig:
+        """Hybrid when an embeddings model is configured (else keyword only), reranked when a
+        reranker is configured. Used by the API and the agent tool."""
+        return RetrievalConfig(
+            retriever=RetrieverKind.HYBRID if self._embeddings else RetrieverKind.LEXICAL,
+            rerank=self._reranker is not None,
+            top_k=top_k,
+        )
 
     def _check(self, request: RetrievalRequest) -> None:
         config = request.config
@@ -251,17 +268,20 @@ class RetrievalService:
         # 7-8. evidence, breadcrumbs and context expansion
         t = _Timer.start()
         builder = ContextBuilder(self._store, corpus, trace_id)
-        hits = [
-            RetrievedEvidence(
-                evidence=await builder.hit_evidence(u),
-                role="hit",
-                rank=rank,
-                unit_id=u.id,
-                breadcrumb=await builder.breadcrumb(u),
-                matched_reference=matched_target.get(u.id),
+        hits: list[RetrievedEvidence] = []
+        for rank, u in enumerate(top, start=1):
+            heading, trail = await builder.location(u)
+            hits.append(
+                RetrievedEvidence(
+                    evidence=await builder.hit_evidence(u),
+                    role="hit",
+                    rank=rank,
+                    unit_id=u.id,
+                    heading=heading,
+                    breadcrumb=trail,
+                    matched_reference=matched_target.get(u.id),
+                )
             )
-            for rank, u in enumerate(top, start=1)
-        ]
         context: Sequence[RetrievedEvidence] = ()
         if config.context and config.max_context_items:
             context = await builder.expand(list(enumerate(top, start=1)), config.max_context_items)
@@ -289,4 +309,6 @@ class RetrievalService:
             stages=tuple(stages),
             total_latency_ms=total.ms(),
         )
+        if self._traces is not None:
+            await self._traces.save(trace)  # INV-12: every search is traceable afterwards
         return RetrievalResult(hits=tuple(hits), context=tuple(context), trace=trace)

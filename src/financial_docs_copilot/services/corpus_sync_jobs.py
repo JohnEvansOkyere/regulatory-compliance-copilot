@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import structlog
@@ -47,7 +48,11 @@ class CorpusSyncService:
         clock: Clock,
         ids: IdGenerator,
         audit: RunRecorder | None = None,
+        after_sync: Callable[[], Awaitable[object]] | None = None,
     ) -> None:
+        """`after_sync` runs after every sync that didn't fail (e.g. retrieval indexing). Its
+        failure is logged and never changes the job's result."""
+        self._after_sync = after_sync
         self._store = store
         self._sync = sync
         self._manifest_path = manifest_path
@@ -110,6 +115,11 @@ class CorpusSyncService:
         if report is not None:
             payload |= {o.value: report.count(o) for o in SyncOutcome if report.count(o)}
         await self._record(principal, "corpus.sync.finished", job_id, payload)
+        if self._after_sync is not None and status is not SyncStatus.FAILED:
+            try:
+                await self._after_sync()
+            except Exception as exc:  # indexing problems must not hide a completed sync
+                log.error("corpus_after_sync_failed", job_id=job_id, error_type=type(exc).__name__)
         log.info("corpus_sync_finished", job_id=job_id, **payload)
 
     async def _record(

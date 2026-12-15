@@ -23,7 +23,16 @@ from financial_docs_copilot.adapters.parsing.ocr_tesseract import TesseractOcr
 from financial_docs_copilot.adapters.parsing.pdf_layered import LayeredPdfParser
 from financial_docs_copilot.adapters.parsing.pdf_text import PdfTextLayerParser
 from financial_docs_copilot.adapters.persistence.corpus_store import SqlCorpusStore
+from financial_docs_copilot.adapters.persistence.retrieval_index import (
+    SqlRetrievalIndex,
+    SqlRetrievalTraceStore,
+)
 from financial_docs_copilot.adapters.persistence.run_store import SqlRunStore
+from financial_docs_copilot.adapters.retrieval.hash_embeddings import HashEmbeddings
+from financial_docs_copilot.adapters.retrieval.memory_index import (
+    InMemoryRetrievalIndex,
+    InMemoryRetrievalTraceStore,
+)
 from financial_docs_copilot.adapters.storage.local_blob import LocalBlobStorage
 from financial_docs_copilot.agents.checkpointing import open_checkpointer
 from financial_docs_copilot.agents.config import AgentsConfig
@@ -38,13 +47,22 @@ from financial_docs_copilot.agents.tracing import Tracer
 from financial_docs_copilot.core.clock import Clock
 from financial_docs_copilot.core.config import (
     CheckpointerKind,
+    EmbeddingProvider,
     LLMProvider,
+    RerankerProvider,
     Settings,
 )
 from financial_docs_copilot.core.ids import IdGenerator
+from financial_docs_copilot.domain.retrieval import RetrievalConfig
 from financial_docs_copilot.ports.corpus_reader import CorpusReader
 from financial_docs_copilot.ports.corpus_store import CorpusStore, SyncAlreadyRunning
 from financial_docs_copilot.ports.llm import LLMProvider as LLMPort
+from financial_docs_copilot.ports.retrieval import (
+    Embeddings,
+    Reranker,
+    RetrievalIndex,
+    RetrievalTraceStore,
+)
 from financial_docs_copilot.ports.run_recorder import RunRecorder
 from financial_docs_copilot.ports.run_store import RunStore
 from financial_docs_copilot.services.corpus_reader import KnowledgeCorpusReader
@@ -56,6 +74,8 @@ from financial_docs_copilot.services.fixture_refs import (
 )
 from financial_docs_copilot.services.ingestion.manifest import ManifestError, load_manifest
 from financial_docs_copilot.services.ingestion.sync import CorpusSync, Parsers
+from financial_docs_copilot.services.retrieval.expansion import load_glossary
+from financial_docs_copilot.services.retrieval.pipeline import RetrievalService
 
 log = structlog.get_logger(__name__)
 
@@ -65,6 +85,7 @@ class CorpusRuntime:
     store: CorpusStore
     reader: CorpusReader
     sync: CorpusSyncService
+    retrieval: RetrievalService
 
 
 @dataclass(frozen=True)
@@ -85,12 +106,31 @@ async def open_corpus(
     """Knowledge store (Postgres with CHECKPOINTER=postgres, else memory), blob storage,
     parsers and the sync service."""
     corpus_store: CorpusStore
+    index: RetrievalIndex
+    traces: RetrievalTraceStore
     if settings.checkpointer is CheckpointerKind.POSTGRES:
-        sql = SqlCorpusStore.from_url(settings.database_url.get_secret_value())
+        url = settings.database_url.get_secret_value()
+        sql = SqlCorpusStore.from_url(url)
         stack.push_async_callback(sql.aclose)
         corpus_store = sql
+        sql_index = SqlRetrievalIndex.from_url(url)
+        stack.push_async_callback(sql_index.aclose)
+        index = sql_index
+        traces = SqlRetrievalTraceStore(sql_index.engine)
     else:
         corpus_store = InMemoryCorpusStore()
+        index = InMemoryRetrievalIndex()
+        traces = InMemoryRetrievalTraceStore()
+    retrieval = RetrievalService(
+        corpus_store,
+        index,
+        ids,
+        embeddings=build_embeddings(settings),
+        reranker=build_reranker(settings),
+        glossary=load_glossary(settings.glossary_path),
+        traces=traces,
+    )
+    strategy = RetrievalConfig().strategy
     sync = CorpusSync(
         corpus_store,
         LocalBlobStorage(settings.storage_root),
@@ -99,7 +139,14 @@ async def open_corpus(
         settings.corpus_base_dir,
     )
     service = CorpusSyncService(
-        corpus_store, sync, settings.corpus_manifest_path, clock=clock, ids=ids, audit=audit
+        corpus_store,
+        sync,
+        settings.corpus_manifest_path,
+        clock=clock,
+        ids=ids,
+        audit=audit,
+        # Index (and embed) once after each sync, not on someone's first search.
+        after_sync=lambda: retrieval.indexer.ensure_indexed(strategy),
     )
     stack.push_async_callback(service.aclose)
     await service.recover()
@@ -109,7 +156,38 @@ async def open_corpus(
             log.info("corpus_startup_sync", job_id=job.id, status=job.status.value)
         except SyncAlreadyRunning as exc:  # another worker is syncing: don't fail to boot
             log.info("corpus_startup_sync_skipped", running_job_id=exc.job_id)
-    return CorpusRuntime(corpus_store, KnowledgeCorpusReader(corpus_store), service)
+    else:
+        # A corpus kept from an earlier run (Postgres): index anything new, e.g. after the
+        # embedding model changed. Quick when nothing is missing.
+        added = await retrieval.indexer.ensure_indexed(strategy)
+        log.info("retrieval_index_ready", units_added=added)
+    return CorpusRuntime(corpus_store, KnowledgeCorpusReader(corpus_store), service, retrieval)
+
+
+def build_embeddings(settings: Settings) -> Embeddings:
+    """Hash embeddings offline (default, CI); sentence-transformers locally (ADR-019)."""
+    if settings.embedding_provider is EmbeddingProvider.MOCK:
+        return HashEmbeddings()
+    if settings.embedding_provider is EmbeddingProvider.LOCAL:
+        from financial_docs_copilot.adapters.retrieval.local_models import (
+            DEFAULT_EMBEDDING_MODEL,
+            SentenceTransformerEmbeddings,
+        )
+
+        return SentenceTransformerEmbeddings(settings.embedding_model or DEFAULT_EMBEDDING_MODEL)
+    msg = f"embedding provider {settings.embedding_provider.value!r} is not implemented"
+    raise NotImplementedError(msg)
+
+
+def build_reranker(settings: Settings) -> Reranker | None:
+    if settings.reranker_provider is RerankerProvider.NONE:
+        return None
+    from financial_docs_copilot.adapters.retrieval.local_models import (
+        DEFAULT_RERANKER_MODEL,
+        CrossEncoderReranker,
+    )
+
+    return CrossEncoderReranker(settings.reranker_model or DEFAULT_RERANKER_MODEL)
 
 
 def build_parsers() -> Parsers:
@@ -180,6 +258,7 @@ async def open_runtime(
                     JsonFixtureSource(settings.tool_fixtures_path), manifest_ids
                 ),
                 corpus=corpus.reader,
+                retrieval=corpus.retrieval,
             ),
         )
         deps = AgentDeps(

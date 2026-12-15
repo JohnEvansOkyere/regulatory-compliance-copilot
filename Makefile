@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 APP := financial_docs_copilot.main:app
 
-.PHONY: help setup fmt lint typecheck test test-integration test-realcorpus corpus-report check run ui up down migrate eval graph clean
+.PHONY: help setup setup-embeddings fmt lint typecheck test test-integration test-realcorpus corpus-report check run ui up down migrate eval graph clean
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -13,6 +13,9 @@ help: ## List targets
 setup: ## Install deps into .venv (uv) and copy .env if missing
 	uv sync
 	@test -f .env || cp .env.example .env
+
+setup-embeddings: ## Add the optional local models (sentence-transformers, CPU-only torch)
+	uv sync --group embeddings
 
 fmt: ## Auto-format and auto-fix lint
 	uv run ruff format .

@@ -61,6 +61,8 @@ class SearchProvisionsArgs(ToolArgs):
 
 class SearchProvisionsResult(ToolResult):
     hits: list[ProvisionHit]
+    # Set when hybrid retrieval (M3) ran: the persisted per-stage trace (INV-12).
+    retrieval_trace_id: str | None = None
 
 
 class ProvisionText(ToolResult):
