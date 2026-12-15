@@ -132,6 +132,8 @@ def build_corpus() -> SyntheticCorpus:
 
 VERSION_IDS = (
     "syn-act@2024",
+    "syn-aml@2024",
+    "syn-aml@2026",
     "syn-kyc@2024",
     "syn-kyc@2025",
     "syn-notice-01@2025",

@@ -1,7 +1,7 @@
 """Agent tools. The regulatory-corpus tools (search, provision, ancestors, definitions,
-cross-references) read through `CorpusReader` (M2): the ingested knowledge store, or the M1
-fixtures. The rest are still M1 stubs backed by fixtures until their milestones; the names,
-argument schemas and result schemas are the contract later milestones keep.
+cross-references) read the ingested corpus through `CorpusReader` (M2). The rest are still M1
+stubs backed by placeholder fixtures until their milestones; the names, argument schemas and
+result schemas are the contract later milestones keep.
 
 Every tenant-private lookup uses `ctx.tenant_id`, never anything from the arguments (INV-13).
 Public provisions are filtered to those in force on `ctx.as_of` (INV-06, deterministic).
@@ -66,7 +66,6 @@ from financial_docs_copilot.domain.access import Role
 from financial_docs_copilot.domain.changes import ObligationChange
 from financial_docs_copilot.domain.obligations import ObligationRef
 from financial_docs_copilot.domain.policies import PolicySegmentRef
-from financial_docs_copilot.services.fixture_corpus_reader import in_force
 
 Record = Mapping[str, JsonValue]
 
@@ -129,7 +128,7 @@ async def search_provisions(
     args: SearchProvisionsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> SearchProvisionsResult:
     """Search regulatory provisions in force on the run's as-of date."""
-    found = await deps.reader.search(args.query, args.instrument_ids, args.top_k, ctx.as_of)
+    found = await deps.corpus.search(args.query, args.instrument_ids, args.top_k, ctx.as_of)
     hits = [
         ProvisionHit(
             provision_id=h.provision.provision_id,
@@ -150,7 +149,7 @@ async def get_provision(
     args: GetProvisionArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetProvisionResult:
     """Get the full text and location of one provision (if in force on the as-of date)."""
-    view = await deps.reader.provision(args.provision_id, ctx.as_of)
+    view = await deps.corpus.provision(args.provision_id, ctx.as_of)
     if view is None:
         return GetProvisionResult(provision=None)
     return GetProvisionResult(
@@ -173,7 +172,7 @@ async def get_ancestors(
     args: GetAncestorsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetAncestorsResult:
     """List a provision's parents, nearest first (part, section, subsection)."""
-    found = await deps.reader.ancestors(args.provision_id, ctx.as_of)
+    found = await deps.corpus.ancestors(args.provision_id, ctx.as_of)
     return GetAncestorsResult(
         ancestors=[
             ProvisionSummary(provision_id=a.provision_id, path=a.path, heading=a.heading)
@@ -187,7 +186,7 @@ async def get_definition(
     args: GetDefinitionArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetDefinitionResult:
     """Look up the statutory definition of a term."""
-    found = await deps.reader.definitions(args.term, args.instrument_id, ctx.as_of)
+    found = await deps.corpus.definitions(args.term, args.instrument_id, ctx.as_of)
     return GetDefinitionResult(
         definitions=[
             DefinitionHit(term=d.term, provision_id=d.provision_id, text=d.text) for d in found
@@ -200,7 +199,7 @@ async def follow_cross_reference(
     args: FollowCrossReferenceArgs, ctx: ToolContext, deps: ToolDeps
 ) -> FollowCrossReferenceResult:
     """Resolve the cross-references made by a provision."""
-    found = await deps.reader.cross_references(args.provision_id, ctx.as_of)
+    found = await deps.corpus.cross_references(args.provision_id, ctx.as_of)
     return FollowCrossReferenceResult(
         targets=[
             CrossReferenceTarget(
@@ -217,19 +216,16 @@ async def list_obligations(
 ) -> ListObligationsResult:
     """List verified register obligations in force on the run's as-of date, optionally filtered
     by instrument or topic. Unverified (`suggested`) and rejected obligations are never listed."""
-    in_force_provisions = {
-        p.get("provision_id")
-        for p in deps.fixtures.public("provisions")
-        if in_force(p, ctx.as_of)  # INV-06: deterministic
-    }
     obligations = [ObligationRef.model_validate(r) for r in deps.fixtures.public("obligations")]
-    selected = [
+    candidates = [
         o
         for o in obligations
         if o.status == "verified"
-        and o.provision_id in in_force_provisions
         and (not args.instrument_ids or o.provenance.instrument_id in args.instrument_ids)
         and (not args.topic_tags or set(args.topic_tags) & set(o.topic_tags))
+    ]
+    selected = [  # in force on the as-of date, decided by the corpus (INV-06: deterministic)
+        o for o in candidates if await deps.corpus.provision(o.provision_id, ctx.as_of) is not None
     ]
     return ListObligationsResult(obligations=selected)
 

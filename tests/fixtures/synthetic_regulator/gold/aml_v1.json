@@ -1,0 +1,101 @@
+{
+ "version_id": "syn-aml@2024",
+ "tree": [
+  {
+   "path": "Part I",
+   "label": "PART I",
+   "heading": "PRELIMINARY"
+  },
+  {
+   "path": "Part I > s.1",
+   "label": "1.",
+   "heading": "Citation"
+  },
+  {
+   "path": "Part I > s.2",
+   "label": "2.",
+   "heading": "Commencement"
+  },
+  {
+   "path": "Part I > s.3",
+   "label": "3.",
+   "heading": "Interpretation"
+  },
+  {
+   "path": "Part II",
+   "label": "PART II",
+   "heading": "CUSTOMER DUE DILIGENCE"
+  },
+  {
+   "path": "Part II > s.4",
+   "label": "4.",
+   "heading": "Application"
+  },
+  {
+   "path": "Part II > s.5",
+   "label": "5.",
+   "heading": "Risk assessment"
+  },
+  {
+   "path": "Part II > s.6",
+   "label": "6.",
+   "heading": "Customer risk profile"
+  },
+  {
+   "path": "Part II > s.7",
+   "label": "7.",
+   "heading": "Enhanced measures"
+  },
+  {
+   "path": "Part II > s.8",
+   "label": "8.",
+   "heading": "Politically exposed persons"
+  },
+  {
+   "path": "Part II > s.9",
+   "label": "9.",
+   "heading": "Reliance on third parties"
+  },
+  {
+   "path": "Part II > s.10",
+   "label": "10.",
+   "heading": "Simplified measures"
+  },
+  {
+   "path": "Part II > s.11",
+   "label": "11.",
+   "heading": "Ongoing monitoring"
+  },
+  {
+   "path": "Part II > s.12",
+   "label": "12.",
+   "heading": "Identity verification"
+  },
+  {
+   "path": "Part II > s.13",
+   "label": "13.",
+   "heading": "Record keeping"
+  },
+  {
+   "path": "Part II > s.14",
+   "label": "14.",
+   "heading": "Suspicious transaction reports"
+  }
+ ],
+ "definitions": [
+  {
+   "term": "suspicious transaction",
+   "path": "Part I > s.3",
+   "scope_path": null
+  }
+ ],
+ "cross_references": [
+  {
+   "from_path": "Part II > s.14",
+   "target_instrument_id": "syn-aml",
+   "external_instrument_ref": null,
+   "target_ref": "s.3",
+   "resolved_path": "Part I > s.3"
+  }
+ ]
+}

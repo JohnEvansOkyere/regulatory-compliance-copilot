@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from financial_docs_copilot.adapters.fixtures.json_fixtures import JsonFixtureSource
 from financial_docs_copilot.adapters.memory.run_recorder import InMemoryRunRecorder
 from financial_docs_copilot.agents.config import AgentsConfig, load_agents_config
 from financial_docs_copilot.agents.tools.context import ToolContext, ToolDeps
@@ -21,10 +20,11 @@ from financial_docs_copilot.domain.access import Principal, Role
 from unit.agents.support import (
     AGENTS_YAML,
     AS_OF,
-    FIXTURES_ROOT,
     RUN_ID,
     FakeMonotonic,
     SpyFixtureSource,
+    corpus_reader,
+    placeholder_fixtures,
 )
 
 
@@ -42,7 +42,7 @@ def agents_config() -> AgentsConfig:
 
 @pytest.fixture
 def fixtures() -> SpyFixtureSource:
-    return SpyFixtureSource(JsonFixtureSource(FIXTURES_ROOT))
+    return SpyFixtureSource(placeholder_fixtures())
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def registry(
         tool_catalog().values(),
         agents_config,
         tracer=tracer,
-        deps=ToolDeps(fixtures=fixtures),
+        deps=ToolDeps(fixtures=fixtures, corpus=corpus_reader()),
         backoff=_no_backoff,
     )
 

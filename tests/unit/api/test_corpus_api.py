@@ -137,3 +137,16 @@ def test_broken_manifest_fails_the_job_without_details_leaking(
     assert job["status"] == "failed"
     assert job["error"].startswith("manifest problem")
     assert "Traceback" not in job["error"]
+
+
+def test_the_corpus_is_synced_at_startup_when_empty(
+    settings_factory: Callable[..., Any], tmp_path: Path
+) -> None:
+    settings = settings_factory(STORAGE_ROOT=str(tmp_path / "storage"))  # default manifest
+    with TestClient(create_app(settings), raise_server_exceptions=False) as c:
+        listed = c.get("/api/v1/instruments", headers=_auth(VIEWER_B)).json()["instruments"]
+    assert "syn-aml" in {i["instrument_id"] for i in listed}
+
+    off = settings_factory(STORAGE_ROOT=str(tmp_path / "s2"), CORPUS_SYNC_ON_STARTUP="false")
+    with TestClient(create_app(off), raise_server_exceptions=False) as c:
+        assert c.get("/api/v1/instruments", headers=_auth(VIEWER_B)).json()["instruments"] == []

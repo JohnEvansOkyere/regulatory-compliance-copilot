@@ -1,9 +1,9 @@
 [
   {
-    "from_version_id": "syn-aml-v1",
-    "to_version_id": "syn-aml-v2",
+    "from_version_id": "ref:version:syn-aml@2024",
+    "to_version_id": "ref:version:syn-aml@2026",
     "change_type": "modified",
-    "from_provision_id": "syn-aml-v1-s13",
-    "to_provision_id": "syn-aml-v2-s13"
+    "from_provision_id": "ref:provision:syn-aml@2024:Part II > s.13",
+    "to_provision_id": "ref:provision:syn-aml@2026:Part II > s.13"
   }
 ]

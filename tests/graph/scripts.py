@@ -1,4 +1,4 @@
-"""Scripted model behaviour for each task type (fixture data in tests/fixtures/m1)."""
+"""Scripted model behaviour for each task type (synthetic AML Directive + M1 placeholder data)."""
 
 from __future__ import annotations
 
@@ -8,13 +8,14 @@ from financial_docs_copilot.adapters.llm.scripted_mock import (
     ScriptedToolLoop,
     ScriptEntry,
 )
+from unit.agents.support import EV_S13, S13
 
 QUOTE = "at least six years after the business relationship ends"
 
 RESEARCH_LOOP = ScriptedToolLoop(
     calls=[
         ScriptedToolCall(tool="search_provisions", args={"query": "keep customer records years"}),
-        ScriptedToolCall(tool="get_provision", args={"provision_id": "syn-aml-v2-s13"}),
+        ScriptedToolCall(tool="get_provision", args={"provision_id": S13}),
     ],
     final=ScriptedResponse(output={"sufficient": True}),
 )
@@ -26,14 +27,12 @@ RESEARCH_ANSWER = ScriptedResponse(
                 "claim_id": "c1",
                 "statement": "Customer identification records must be kept for at least six "
                 "years after the relationship ends.",
-                "citations": [{"evidence_id": "ev-syn-aml-v2-s13", "quote": QUOTE}],
+                "citations": [{"evidence_id": EV_S13, "quote": QUOTE}],
             },
             {
                 "claim_id": "c2",
                 "statement": "Records may be destroyed after one year.",
-                "citations": [
-                    {"evidence_id": "ev-syn-aml-v2-s13", "quote": "destroyed after one year"}
-                ],
+                "citations": [{"evidence_id": EV_S13, "quote": "destroyed after one year"}],
             },
         ]
     }

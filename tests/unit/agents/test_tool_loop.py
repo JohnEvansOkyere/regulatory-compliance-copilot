@@ -31,7 +31,7 @@ from financial_docs_copilot.ports.llm import (
     ToolLoopRequest,
     ToolLoopResponse,
 )
-from unit.agents.support import FakeMonotonic, SpyFixtureSource
+from unit.agents.support import AML_V1, AML_V2, FakeMonotonic, SpyFixtureSource
 
 pytestmark = pytest.mark.anyio
 
@@ -83,7 +83,7 @@ async def test_m1_at4_out_of_allow_list_call_is_refused_and_loop_continues(
         [
             ScriptedToolCall(
                 tool="diff_versions",
-                args={"from_version_id": "syn-aml-v1", "to_version_id": "syn-aml-v2"},
+                args={"from_version_id": AML_V1, "to_version_id": AML_V2},
             ),
             ScriptedToolCall(tool="search_provisions", args={"query": "verify identity"}),
         ],

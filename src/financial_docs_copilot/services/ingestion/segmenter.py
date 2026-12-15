@@ -142,6 +142,14 @@ def heading_like(text: str) -> bool:
     return len(words) <= 12 and words[-1].lower() not in _STOP_END
 
 
+def _continues(lines: list[str], i: int) -> bool:
+    """Does line `i + 1` carry on the sentence of line `i` (a wrapped line, not a new one)?
+    "3. In this Directive, … institution\nhas reasonable grounds …": line 3 is text, not a
+    run-in heading, even though it has no closing punctuation."""
+    nxt = lines[i + 1].lstrip() if i + 1 < len(lines) else ""
+    return bool(nxt) and nxt[0].islower()
+
+
 @dataclass
 class _Node:
     kind: ProvisionKind
@@ -372,7 +380,7 @@ class _Segmenter:
             heading: str | None = None
             node_start = start
             inline = _PAREN_RE.fullmatch(rest)
-            if not inline and heading_like(rest):
+            if not inline and heading_like(rest) and not _continues(lines, i):
                 heading = rest.strip()
             elif self._can_steal(i, lines, structural):
                 heading = lines[i - 1]

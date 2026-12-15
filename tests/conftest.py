@@ -7,6 +7,7 @@ the shell so results don't depend on the machine running them.
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -40,8 +41,16 @@ def _isolate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(key, raising=False)
 
 
+# Startup corpus syncs in tests write blobs here, never to the real storage root.
+TEST_STORAGE_ROOT = tempfile.mkdtemp(prefix="regcomply-test-storage-")
+
+
 def make_settings(**overrides: Any) -> Settings:
-    values: dict[str, Any] = {"APP_ENV": "test", "LOG_FORMAT": "json"}
+    values: dict[str, Any] = {
+        "APP_ENV": "test",
+        "LOG_FORMAT": "json",
+        "STORAGE_ROOT": TEST_STORAGE_ROOT,
+    }
     values.update(overrides)
     return Settings(_env_file=None, **values)
 

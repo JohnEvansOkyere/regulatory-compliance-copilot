@@ -75,13 +75,6 @@ class CheckpointerKind(StrEnum):
     POSTGRES = "postgres"
 
 
-class CorpusSource(StrEnum):
-    """What the regulatory-corpus agent tools read (M2)."""
-
-    FIXTURES = "fixtures"  # M1 JSON fixtures (graph tests, scripted demo)
-    KNOWLEDGE_STORE = "knowledge_store"  # the ingested corpus
-
-
 # Environments where the static dev-token auth stub may be used.
 DEV_TOKEN_ENVS: frozenset[AppEnv] = frozenset({AppEnv.DEVELOPMENT, AppEnv.TEST})
 
@@ -132,14 +125,15 @@ class Settings(BaseSettings):
     # M1 stub tools read synthetic fixtures from here; real services replace them from M2.
     tool_fixtures_path: Path = Path("./tests/fixtures/m1")
 
-    # Corpus
-    corpus_manifest_path: Path = Path("./data/corpus/manifest.yaml")
+    # Corpus. The agent tools read the ingested corpus: in Postgres when CHECKPOINTER=postgres,
+    # otherwise in memory. Until the real manifest is verified (M2 slice 3) the default is the
+    # synthetic regulator corpus, which the scripted demo and M1 placeholder data refer to.
+    corpus_manifest_path: Path = Path("./tests/fixtures/synthetic_regulator/manifest.yaml")
     # Manifest `local_path`s are relative to this directory, and may not escape it.
     corpus_base_dir: Path = Path()
     corpus_config_path: Path = Path("./config/corpus.yaml")
-    # fixtures | knowledge_store. The store lives in Postgres when CHECKPOINTER=postgres,
-    # otherwise in memory (empty until a sync runs).
-    corpus_source: CorpusSource = CorpusSource.FIXTURES
+    # Sync the manifest at startup when the corpus store holds no versions yet.
+    corpus_sync_on_startup: bool = True
     source_fetch_enabled: bool = False
 
     # Uploads

@@ -26,6 +26,8 @@ from financial_docs_copilot.services.ingestion.sync import CorpusSync
 
 log = structlog.get_logger(__name__)
 
+SYSTEM_ACTOR = "system"
+
 _ISSUES = frozenset({SyncOutcome.MISSING_FILE, SyncOutcome.HASH_MISMATCH, SyncOutcome.PARSE_FAILED})
 
 
@@ -61,14 +63,14 @@ class CorpusSyncService:
         )
 
     async def start(
-        self, principal: Principal, idempotency_key: str | None
+        self, principal: Principal | None, idempotency_key: str | None
     ) -> tuple[SyncJob, bool]:
         """Start a sync in the background. Returns (job, created). A replayed idempotency key
-        returns the earlier job with `created=False`. Raises SyncAlreadyRunning."""
+        returns the earlier job with `created=False`. Raises SyncAlreadyRunning.
+        `principal=None` means the system started it (startup sync)."""
         job_id = self._ids.new_id()
-        job = await self._store.start_job(
-            job_id, principal.user_id, idempotency_key, self._clock.now()
-        )
+        requested_by = principal.user_id if principal is not None else SYSTEM_ACTOR
+        job = await self._store.start_job(job_id, requested_by, idempotency_key, self._clock.now())
         if job.id != job_id:
             return job, False
         await self._record(principal, "corpus.sync.requested", job.id, {})
@@ -77,8 +79,8 @@ class CorpusSyncService:
         task.add_done_callback(self._tasks.discard)
         return job, True
 
-    async def run_now(self, principal: Principal) -> SyncJob:
-        """Run a sync in the foreground (scripts, tests)."""
+    async def run_now(self, principal: Principal | None) -> SyncJob:
+        """Run a sync in the foreground (startup, scripts, tests)."""
         job, _ = await self.start(principal, None)
         await self.wait()
         found = await self._store.get_job(job.id)
@@ -88,7 +90,7 @@ class CorpusSyncService:
         if self._tasks:
             await asyncio.gather(*list(self._tasks), return_exceptions=True)
 
-    async def _execute(self, job_id: str, principal: Principal) -> None:
+    async def _execute(self, job_id: str, principal: Principal | None) -> None:
         report: SyncReport | None = None
         error: str | None = None
         try:
@@ -109,16 +111,17 @@ class CorpusSyncService:
         log.info("corpus_sync_finished", job_id=job_id, **payload)
 
     async def _record(
-        self, principal: Principal, event: str, job_id: str, payload: dict[str, JsonValue]
+        self, principal: Principal | None, event: str, job_id: str, payload: dict[str, JsonValue]
     ) -> None:
         if self._audit is None:
             return
         await self._audit.record_audit(
             AuditEventRecord(
                 event_id=self._ids.new_id(),
-                tenant_id=principal.tenant_id,
-                actor_type="user",
-                actor_id=principal.user_id,
+                # The corpus is shared public data; a system-started sync has no tenant.
+                tenant_id=principal.tenant_id if principal is not None else SYSTEM_ACTOR,
+                actor_type="user" if principal is not None else "system",
+                actor_id=principal.user_id if principal is not None else SYSTEM_ACTOR,
                 event_type=event,
                 entity_type="corpus_sync_job",
                 entity_id=job_id,

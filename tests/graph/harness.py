@@ -11,7 +11,6 @@ from uuid import UUID
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from financial_docs_copilot.adapters.fixtures.json_fixtures import JsonFixtureSource
 from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM, ScriptEntry
 from financial_docs_copilot.adapters.memory.run_recorder import InMemoryRunRecorder
 from financial_docs_copilot.agents.checkpointing import checkpoint_serializer
@@ -28,7 +27,14 @@ from financial_docs_copilot.core.clock import FixedClock
 from financial_docs_copilot.core.ids import SequentialIdGenerator
 from financial_docs_copilot.domain.access import Principal, Role
 from financial_docs_copilot.domain.approvals import InterruptKind
-from unit.agents.support import AGENTS_YAML, AS_OF, FIXTURES_ROOT, FakeMonotonic, SpyFixtureSource
+from unit.agents.support import (
+    AGENTS_YAML,
+    AS_OF,
+    FakeMonotonic,
+    SpyFixtureSource,
+    corpus_reader,
+    placeholder_fixtures,
+)
 
 ANALYST = Principal(tenant_id="tenant-a", user_id="tenant-a-analyst", role=Role.ANALYST)
 OFFICER = Principal(
@@ -91,12 +97,12 @@ def make_harness(
     monotonic = FakeMonotonic()
     clock = FixedClock(datetime(2026, 6, 30, 9, 0, tzinfo=UTC))
     tracer = Tracer(recorder, clock, SequentialIdGenerator("rec"), monotonic=monotonic)
-    fixtures = SpyFixtureSource(JsonFixtureSource(FIXTURES_ROOT))
+    fixtures = SpyFixtureSource(placeholder_fixtures())
     registry = ToolRegistry(
         tool_catalog().values(),
         config,
         tracer=tracer,
-        deps=ToolDeps(fixtures=fixtures),
+        deps=ToolDeps(fixtures=fixtures, corpus=corpus_reader()),
         backoff=_no_backoff,
     )
     llm = ScriptedMockLLM(script)

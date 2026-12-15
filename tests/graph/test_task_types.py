@@ -13,6 +13,7 @@ from financial_docs_copilot.agents.state import (
 from financial_docs_copilot.domain.findings import GapFinding
 from graph.harness import INTERRUPTED, OFFICER, decision, initial_state, make_harness
 from graph.scripts import change_script, gap_script, qa_script, report_script
+from unit.agents.support import AML_V1, AML_V2, EV_S13
 
 pytestmark = [pytest.mark.anyio, pytest.mark.graph]
 
@@ -36,7 +37,7 @@ async def test_m1_at1_qa_runs_to_completion_with_verified_citations() -> None:
     (evidence,) = state.evidence
     assert evidence.verification == "verified"
     assert evidence.provenance.provision_path == "Part II > s.13"
-    assert evidence.provenance.version_id == "syn-aml-v2"
+    assert evidence.provenance.version_id == AML_V2
     assert [t.role for t in state.conversation] == ["user", "assistant"]
     assert [s.status for s in state.plan] == ["done", "done"]
 
@@ -51,7 +52,7 @@ async def test_qa_with_no_verifiable_claim_abstains() -> None:
                 {
                     "claim_id": "c1",
                     "statement": "Invented.",
-                    "citations": [{"evidence_id": "ev-syn-aml-v2-s13", "quote": "ten years"}],
+                    "citations": [{"evidence_id": EV_S13, "quote": "ten years"}],
                 }
             ]
         }
@@ -132,7 +133,7 @@ async def test_m1_at3_gap_pauses_awaiting_human_then_officer_approval_completes(
 
 async def test_m1_at1_change_analysis_drafts_tasks_and_waits_for_approval() -> None:
     h = make_harness(change_script())
-    request = ChangeAnalysisRequest(from_version_id="syn-aml-v1", to_version_id="syn-aml-v2")
+    request = ChangeAnalysisRequest(from_version_id=AML_V1, to_version_id=AML_V2)
     trajectory = await h.start(initial_state(request))
     assert trajectory == ["supervisor", "monitoring", "approve_tasks", INTERRUPTED]
     state = await h.state()

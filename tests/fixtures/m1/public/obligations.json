@@ -2,8 +2,8 @@
   {
     "obligation_id": "obl-cdd-verify",
     "lineage_id": "lin-cdd-verify",
-    "version_id": "syn-aml-v2",
-    "provision_id": "syn-aml-v2-s12",
+    "version_id": "ref:version:syn-aml@2026",
+    "provision_id": "ref:provision:syn-aml@2026:Part II > s.12",
     "actor": "reporting institution",
     "modality": "shall",
     "action": "verify the identity of a customer before establishing a business relationship",
@@ -14,13 +14,13 @@
     ],
     "provenance": {
       "instrument_id": "syn-aml",
-      "version_id": "syn-aml-v2",
-      "provision_id": "syn-aml-v2-s12",
+      "version_id": "ref:version:syn-aml@2026",
+      "provision_id": "ref:provision:syn-aml@2026:Part II > s.12",
       "provision_path": "Part II > s.12",
-      "page": 3,
-      "char_start": 32,
-      "char_end": 145,
-      "parser": "fixture",
+      "page": 1,
+      "char_start": 1315,
+      "char_end": 1449,
+      "parser": "pypdf-text-layer 7.4.0",
       "model": null,
       "prompt_version": null
     }
@@ -28,8 +28,8 @@
   {
     "obligation_id": "obl-records-6y",
     "lineage_id": "lin-records",
-    "version_id": "syn-aml-v2",
-    "provision_id": "syn-aml-v2-s13",
+    "version_id": "ref:version:syn-aml@2026",
+    "provision_id": "ref:provision:syn-aml@2026:Part II > s.13",
     "actor": "reporting institution",
     "modality": "shall",
     "action": "keep records of customer identification for at least six years after the relationship ends",
@@ -39,13 +39,13 @@
     ],
     "provenance": {
       "instrument_id": "syn-aml",
-      "version_id": "syn-aml-v2",
-      "provision_id": "syn-aml-v2-s13",
+      "version_id": "ref:version:syn-aml@2026",
+      "provision_id": "ref:provision:syn-aml@2026:Part II > s.13",
       "provision_path": "Part II > s.13",
-      "page": 3,
-      "char_start": 146,
-      "char_end": 280,
-      "parser": "fixture",
+      "page": 1,
+      "char_start": 1450,
+      "char_end": 1599,
+      "parser": "pypdf-text-layer 7.4.0",
       "model": null,
       "prompt_version": null
     }
@@ -53,8 +53,8 @@
   {
     "obligation_id": "obl-str-24h",
     "lineage_id": "lin-str",
-    "version_id": "syn-aml-v2",
-    "provision_id": "syn-aml-v2-s14",
+    "version_id": "ref:version:syn-aml@2026",
+    "provision_id": "ref:provision:syn-aml@2026:Part II > s.14",
     "actor": "reporting institution",
     "modality": "shall",
     "action": "report a suspicious transaction to the Synthetic Financial Intelligence Unit within 24 hours",
@@ -65,13 +65,13 @@
     ],
     "provenance": {
       "instrument_id": "syn-aml",
-      "version_id": "syn-aml-v2",
-      "provision_id": "syn-aml-v2-s14",
+      "version_id": "ref:version:syn-aml@2026",
+      "provision_id": "ref:provision:syn-aml@2026:Part II > s.14",
       "provision_path": "Part II > s.14",
-      "page": 4,
-      "char_start": 0,
-      "char_end": 152,
-      "parser": "fixture",
+      "page": 1,
+      "char_start": 1600,
+      "char_end": 1784,
+      "parser": "pypdf-text-layer 7.4.0",
       "model": null,
       "prompt_version": null
     }

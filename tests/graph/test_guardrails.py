@@ -29,6 +29,7 @@ from graph.harness import (
     make_harness,
 )
 from graph.scripts import RESEARCH_ANSWER, assessment, gap_script, qa_script
+from unit.agents.support import AML_V1, AML_V2, EV_S13, S13
 
 pytestmark = [pytest.mark.anyio, pytest.mark.graph]
 
@@ -127,9 +128,9 @@ async def test_m1_at4_out_of_allow_list_tool_is_refused_and_run_continues() -> N
         calls=[
             ScriptedToolCall(
                 tool="diff_versions",
-                args={"from_version_id": "syn-aml-v1", "to_version_id": "syn-aml-v2"},
+                args={"from_version_id": AML_V1, "to_version_id": AML_V2},
             ),
-            ScriptedToolCall(tool="get_provision", args={"provision_id": "syn-aml-v2-s13"}),
+            ScriptedToolCall(tool="get_provision", args={"provision_id": S13}),
         ],
         final=ScriptedResponse(output={"sufficient": True}),
     )
@@ -149,7 +150,7 @@ async def test_m1_at5_scripted_tenant_override_has_no_effect_in_a_run() -> None:
             ScriptedToolCall(
                 tool="search_policy", args={"query": "verify identity", "tenant_id": "tenant-b"}
             ),
-            ScriptedToolCall(tool="get_provision", args={"provision_id": "syn-aml-v2-s13"}),
+            ScriptedToolCall(tool="get_provision", args={"provision_id": S13}),
         ],
         final=ScriptedResponse(output={"sufficient": True}),
     )
@@ -166,7 +167,7 @@ async def test_m1_at5_scripted_tenant_override_has_no_effect_in_a_run() -> None:
 
 
 async def test_m1_at6_research_over_step_budget_escalates_with_partial_result() -> None:
-    calls = [ScriptedToolCall(tool="get_provision", args={"provision_id": "syn-aml-v2-s13"})]
+    calls = [ScriptedToolCall(tool="get_provision", args={"provision_id": S13})]
     calls += [ScriptedToolCall(tool="search_provisions", args={"query": "records"})] * 12
     loop = ScriptedToolLoop(calls=calls, final=ScriptedResponse(output={"sufficient": True}))
     h = make_harness([ScriptEntry(task="research", responses=[loop])])
@@ -176,7 +177,7 @@ async def test_m1_at6_research_over_step_budget_escalates_with_partial_result() 
     assert state.status == "escalated"
     assert state.answer is not None
     assert (state.answer.abstained, state.answer.abstention_reason) == (True, "budget_exceeded")
-    assert [e.evidence_id for e in state.evidence] == ["ev-syn-aml-v2-s13"]  # partial result kept
+    assert [e.evidence_id for e in state.evidence] == [EV_S13]  # partial result kept
     assert "budget_exceeded" in {e.code for e in state.errors}
     assert [s.status for s in state.plan] == ["escalated", "escalated"]
 

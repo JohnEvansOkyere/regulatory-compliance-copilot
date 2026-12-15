@@ -7,8 +7,14 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
+import structlog
+
 from financial_docs_copilot.adapters.fixtures.json_fixtures import JsonFixtureSource
-from financial_docs_copilot.adapters.llm.demo_script import demo_script
+from financial_docs_copilot.adapters.llm.demo_script import (
+    DEMO_MANIFEST_KEY,
+    DEMO_PROVISION_PATH,
+    demo_script,
+)
 from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM
 from financial_docs_copilot.adapters.memory.corpus_store import InMemoryCorpusStore
 from financial_docs_copilot.adapters.memory.run_store import InMemoryRunStore
@@ -30,7 +36,6 @@ from financial_docs_copilot.agents.tracing import Tracer
 from financial_docs_copilot.core.clock import Clock
 from financial_docs_copilot.core.config import (
     CheckpointerKind,
-    CorpusSource,
     LLMProvider,
     Settings,
 )
@@ -42,7 +47,15 @@ from financial_docs_copilot.ports.run_recorder import RunRecorder
 from financial_docs_copilot.ports.run_store import RunStore
 from financial_docs_copilot.services.corpus_reader import KnowledgeCorpusReader
 from financial_docs_copilot.services.corpus_sync_jobs import CorpusSyncService
+from financial_docs_copilot.services.fixture_refs import (
+    ManifestIds,
+    ResolvingFixtureSource,
+    UnknownReference,
+)
+from financial_docs_copilot.services.ingestion.manifest import ManifestError, load_manifest
 from financial_docs_copilot.services.ingestion.sync import CorpusSync, Parsers
+
+log = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -88,12 +101,29 @@ async def open_corpus(
     )
     stack.push_async_callback(service.aclose)
     await service.recover()
+    if settings.corpus_sync_on_startup and not await corpus_store.list_versions():
+        job = await service.run_now(None)
+        log.info("corpus_startup_sync", job_id=job.id, status=job.status.value)
     return CorpusRuntime(corpus_store, KnowledgeCorpusReader(corpus_store), service)
 
 
-def _llm(settings: Settings) -> LLMPort:
+def _manifest_ids(settings: Settings) -> ManifestIds:
+    """IDs the configured manifest's sync produces, for placeholder data and the demo script."""
+    try:
+        return ManifestIds(load_manifest(settings.corpus_manifest_path))
+    except ManifestError as exc:
+        log.warning("corpus_manifest_unreadable", error=str(exc))
+        return ManifestIds(None)
+
+
+def _llm(settings: Settings, manifest_ids: ManifestIds) -> LLMPort:
     if settings.llm_provider is LLMProvider.MOCK:
-        return ScriptedMockLLM(demo_script())
+        try:
+            cited = manifest_ids.provision(DEMO_MANIFEST_KEY, DEMO_PROVISION_PATH)
+        except UnknownReference:
+            log.warning("demo_script_unavailable", reason="manifest lacks the demo instrument")
+            return ScriptedMockLLM([])
+        return ScriptedMockLLM(demo_script(cited))
     msg = f"LLM provider {settings.llm_provider.value!r} arrives in M4; use LLM_PROVIDER=mock"
     raise NotImplementedError(msg)
 
@@ -121,25 +151,24 @@ async def open_runtime(
         )
 
         corpus = await open_corpus(settings, stack, clock=clock, ids=ids, audit=store)
+        manifest_ids = _manifest_ids(settings)
         tracer = Tracer(store, clock, ids)
         registry = ToolRegistry(
             tool_catalog().values(),
             config,
             tracer=tracer,
             deps=ToolDeps(
-                fixtures=JsonFixtureSource(settings.tool_fixtures_path),
-                corpus=(
-                    corpus.reader
-                    if settings.corpus_source is CorpusSource.KNOWLEDGE_STORE
-                    else None
+                fixtures=ResolvingFixtureSource(
+                    JsonFixtureSource(settings.tool_fixtures_path), manifest_ids
                 ),
+                corpus=corpus.reader,
             ),
         )
         deps = AgentDeps(
             config=config,
             registry=registry,
             tracer=tracer,
-            llm=llm or _llm(settings),
+            llm=llm or _llm(settings, manifest_ids),
             clock=clock,
             segregation_of_duties=settings.segregation_of_duties,
         )

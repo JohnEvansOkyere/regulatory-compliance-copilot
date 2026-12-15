@@ -1,7 +1,8 @@
 """A cycling script for `make run` demos with the mock LLM (LLM_PROVIDER=mock).
 
-It only makes sense with the synthetic M1 fixtures (`tests/fixtures/m1`): it cites their
-provisions and policy segments. Real model behaviour arrives with M4.
+It cites the record-keeping section of the synthetic AML Directive (in the synthetic regulator
+corpus) and the M1 placeholder policy segments. The composition root passes in that section's
+ingested ID. Real model behaviour arrives with M4.
 """
 
 from __future__ import annotations
@@ -25,7 +26,12 @@ def _assessment(coverage: str, segments: list[str], rationale: str) -> ScriptedR
     )
 
 
-def demo_script() -> list[ScriptEntry]:
+DEMO_MANIFEST_KEY = "syn-aml@2026"
+DEMO_PROVISION_PATH = "Part II > s.13"
+
+
+def demo_script(record_keeping_provision_id: str) -> list[ScriptEntry]:
+    evidence_id = f"ev-{record_keeping_provision_id}"
     return [
         ScriptEntry(
             task="research",
@@ -35,7 +41,7 @@ def demo_script() -> list[ScriptEntry]:
                     calls=[
                         ScriptedToolCall(tool="search_provisions", args={"query": "keep records"}),
                         ScriptedToolCall(
-                            tool="get_provision", args={"provision_id": "syn-aml-v2-s13"}
+                            tool="get_provision", args={"provision_id": record_keeping_provision_id}
                         ),
                     ],
                     final=ScriptedResponse(output={"sufficient": True}),
@@ -49,7 +55,7 @@ def demo_script() -> list[ScriptEntry]:
                                 "at least six years after the relationship ends (demo answer).",
                                 "citations": [
                                     {
-                                        "evidence_id": "ev-syn-aml-v2-s13",
+                                        "evidence_id": evidence_id,
                                         "quote": "at least six years after the business "
                                         "relationship ends",
                                     }

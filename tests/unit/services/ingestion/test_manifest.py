@@ -51,7 +51,7 @@ def test_the_real_manifest_validates_and_is_unverified() -> None:
 
 
 def test_the_synthetic_manifest_validates() -> None:
-    assert len(load_manifest(MANIFEST).instruments) == 6
+    assert len(load_manifest(MANIFEST).instruments) == 7
 
 
 @pytest.mark.parametrize(

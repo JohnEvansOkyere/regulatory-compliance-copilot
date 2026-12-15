@@ -24,7 +24,7 @@ from financial_docs_copilot.agents.tools.schemas import SearchPolicyResult
 from financial_docs_copilot.agents.tools.stubs import ALL_TOOLS
 from financial_docs_copilot.agents.tracing import Tracer
 from financial_docs_copilot.domain.access import Role
-from unit.agents.support import SpyFixtureSource
+from unit.agents.support import AML_V1, AML_V2, SpyFixtureSource, corpus_reader
 
 pytestmark = pytest.mark.anyio
 
@@ -224,11 +224,15 @@ async def test_successful_call_is_traced_without_raw_text(
 
 async def test_public_search_respects_as_of(registry: ToolRegistry, ctx: ToolContext) -> None:
     invocation = await registry.invoke(
-        "research", "search_provisions", {"query": "keep records customer identification"}, ctx
+        "research",
+        "search_provisions",
+        {"query": "keep records customer identification", "instrument_ids": ["syn-aml"]},
+        ctx,
     )
     assert invocation.result is not None
     versions = {hit["version_id"] for hit in invocation.result.model_dump()["hits"]}
-    assert versions == {"syn-aml-v2"}  # v1 stopped being in force on 2026-01-01
+    assert versions == {AML_V2}  # v1 stopped being in force on 2026-01-01
+    assert AML_V1 not in versions
 
 
 # ---------------------------------------------------------------- errors and retries
@@ -257,7 +261,11 @@ def _custom_registry(tracer: Tracer, fixtures: SpyFixtureSource, *definitions: A
         return None
 
     return ToolRegistry(
-        definitions, config, tracer=tracer, deps=ToolDeps(fixtures=fixtures), backoff=no_backoff
+        definitions,
+        config,
+        tracer=tracer,
+        deps=ToolDeps(fixtures=fixtures, corpus=corpus_reader()),
+        backoff=no_backoff,
     )
 
 

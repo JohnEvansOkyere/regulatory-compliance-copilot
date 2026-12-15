@@ -18,6 +18,7 @@ from financial_docs_copilot.domain.findings import GapFinding
 from financial_docs_copilot.domain.provenance import Provenance
 from graph.harness import INTERRUPTED, initial_state, make_harness
 from graph.scripts import assessment, gap_script
+from unit.agents.support import AML_V1, AML_V2, S13
 
 pytestmark = [pytest.mark.anyio, pytest.mark.graph]
 
@@ -66,7 +67,7 @@ async def test_drafted_task_with_verdict_language_is_flagged() -> None:
         )
     ]
     h = make_harness(script)
-    request = ChangeAnalysisRequest(from_version_id="syn-aml-v1", to_version_id="syn-aml-v2")
+    request = ChangeAnalysisRequest(from_version_id=AML_V1, to_version_id=AML_V2)
     await h.start(initial_state(request))
     (draft,) = (await h.state()).draft_tasks
     assert draft.needs_human_review
@@ -115,8 +116,8 @@ def _evidence(evidence_id: str, verification: str) -> EvidenceItem:
             "verification": verification,
             "provenance": Provenance(
                 instrument_id="syn-aml",
-                version_id="syn-aml-v2",
-                provision_id="syn-aml-v2-s13",
+                version_id=AML_V2,
+                provision_id=S13,
                 provision_path="s.13",
                 char_start=0,
                 char_end=57,

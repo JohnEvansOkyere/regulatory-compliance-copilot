@@ -17,7 +17,6 @@ from financial_docs_copilot.agents.state import CaseState
 from financial_docs_copilot.domain.access import Principal
 from financial_docs_copilot.ports.corpus_reader import CorpusReader
 from financial_docs_copilot.ports.fixtures import FixtureSource
-from financial_docs_copilot.services.fixture_corpus_reader import FixtureCorpusReader
 
 # Names a tool's arguments must never contain: they are injected from the run context.
 SCOPE_FIELDS: frozenset[str] = frozenset(
@@ -54,12 +53,9 @@ class ToolContext(BaseModel):
 
 @dataclass(frozen=True)
 class ToolDeps:
-    """Backends the tools use. `corpus` serves the regulatory-corpus tools (M2); when it is
-    not given, they read the M1 fixtures. The other tools still read fixtures."""
+    """Backends the tools use. `corpus` is the ingested regulatory corpus (M2). `fixtures` holds
+    placeholder data for tools whose services arrive later (obligation register M5, change
+    analysis M7, tenant policies M6); its records point into the corpus by reference."""
 
     fixtures: FixtureSource
-    corpus: CorpusReader | None = None
-
-    @property
-    def reader(self) -> CorpusReader:
-        return self.corpus if self.corpus is not None else FixtureCorpusReader(self.fixtures)
+    corpus: CorpusReader

@@ -16,7 +16,7 @@ from financial_docs_copilot.core.ids import SequentialIdGenerator
 from financial_docs_copilot.core.security import Principal, Role, get_principal
 from financial_docs_copilot.main import create_app
 from graph.scripts import change_script, gap_script, qa_script, report_script
-from unit.agents.support import AS_OF
+from unit.agents.support import AML_V1, AML_V2, AS_OF
 
 ANALYST = "dev-tenant-a-analyst"
 OFFICER = "dev-tenant-a-compliance_officer"
@@ -256,8 +256,8 @@ def test_change_then_report_end_to_end(make_client: Callable[..., TestClient]) -
     change = {
         "request": {
             "kind": "change_analysis",
-            "from_version_id": "syn-aml-v1",
-            "to_version_id": "syn-aml-v2",
+            "from_version_id": AML_V1,
+            "to_version_id": AML_V2,
         }
     }
     change_id = launch(client, change, "k-change")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -53,6 +54,9 @@ class HangingLLM:
         raise AssertionError
 
 
+STORAGE_ROOT = tempfile.mkdtemp(prefix="regcomply-it-storage-")
+
+
 @asynccontextmanager
 async def runtime(url: str, llm: LLMProvider) -> AsyncIterator[Runtime]:
     settings = Settings(
@@ -61,6 +65,7 @@ async def runtime(url: str, llm: LLMProvider) -> AsyncIterator[Runtime]:
         DATABASE_URL=url,
         CHECKPOINTER="postgres",
         TOOL_FIXTURES_PATH=str(FIXTURES_ROOT),
+        STORAGE_ROOT=STORAGE_ROOT,  # startup corpus sync: never the real storage root
     )
     async with open_runtime(
         settings,

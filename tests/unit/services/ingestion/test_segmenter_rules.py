@@ -44,6 +44,24 @@ def test_wrapped_reference_is_not_a_marker() -> None:
     assert _paths(sv) == ["s.1", "s.1 > (1)", "s.1 > (2)"]
 
 
+def test_wrapped_first_line_is_text_and_the_marginal_heading_wins() -> None:
+    sv = _structure(
+        "Interpretation\n"
+        "1. In this Directive, \u201ccustomer\u201d means a person who holds an account with a\n"
+        "bank.\n"
+        "CUSTOMER DUE DILIGENCE\n"
+        "2. A bank shall verify identity."
+    )
+    first = sv.provisions[0]
+    assert (first.path, first.heading) == ("s.1", "Interpretation")
+    assert "\u201ccustomer\u201d means" in first.text
+
+
+def test_unwrapped_run_in_heading_is_still_a_heading() -> None:
+    sv = _structure("1. CITATION\n1.1 This Directive may be cited as the Test Directive.")
+    assert sv.provisions[0].heading == "CITATION"
+
+
 def test_out_of_sequence_number_stays_in_text_and_is_reported() -> None:
     sv = _structure(
         "1. First rule.\n2. Second rule, which lasts\n2024. and continues here.\n3. Third."
