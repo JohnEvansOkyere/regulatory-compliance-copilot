@@ -42,6 +42,7 @@ class InMemoryRunStore(InMemoryRunRecorder):
 
     async def update_run(
         self,
+        tenant_id: str,
         run_id: str,
         *,
         status: RunStatus,
@@ -49,7 +50,9 @@ class InMemoryRunStore(InMemoryRunRecorder):
         budget: dict[str, JsonValue] | None = None,
         ended_at: datetime | None = None,
     ) -> None:
-        run = self._runs[run_id]
+        run = self._runs.get(run_id)
+        if run is None or run.tenant_id != tenant_id:
+            return
         changes: dict[str, object] = {"status": status, "updated_at": updated_at}
         if budget is not None:
             changes["budget"] = budget
@@ -84,7 +87,11 @@ class InMemoryRunStore(InMemoryRunRecorder):
 
     async def decide_approval(self, approval: ApprovalRequest) -> bool:
         current = self._approvals.get(approval.approval_id)
-        if current is None or current.status != "pending":
+        if (
+            current is None
+            or current.tenant_id != approval.tenant_id
+            or current.status != "pending"
+        ):
             return False
         self._approvals[approval.approval_id] = approval
         return True

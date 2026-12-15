@@ -72,3 +72,10 @@ def test_secrets_are_not_shown_in_repr(settings_factory: Callable[..., Settings]
 def test_invalid_provider_rejected(settings_factory: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError):
         settings_factory(LLM_PROVIDER="some-random-vendor")
+
+
+def test_segregation_of_duties_cannot_be_disabled_outside_dev_or_test() -> None:
+    with pytest.raises(ValidationError, match="SEGREGATION_OF_DUTIES"):
+        Settings(_env_file=None, APP_ENV="demo", AUTH_MODE="oidc", SEGREGATION_OF_DUTIES=False)  # type: ignore[call-arg]
+    relaxed = Settings(_env_file=None, APP_ENV="test", SEGREGATION_OF_DUTIES=False)  # type: ignore[call-arg]
+    assert relaxed.segregation_of_duties is False

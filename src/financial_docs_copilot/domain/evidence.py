@@ -30,6 +30,9 @@ class Citation(DomainModel):
 
     evidence_id: str
     quote: str = Field(min_length=1)
+    # Set by the citation verifier: where the quote sits in the evidence text (INV-05).
+    quote_start: int | None = Field(default=None, ge=0)
+    quote_end: int | None = Field(default=None, ge=0)
 
 
 class Claim(DomainModel):

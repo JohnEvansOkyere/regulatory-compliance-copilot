@@ -72,6 +72,10 @@ class IdempotencyMismatch(Exception):
     """The key was used before with a different request."""
 
 
+class ReportAsOfMismatch(Exception):
+    """A report run must use its source run's as-of date."""
+
+
 class SourceRunUnavailable(Exception):
     """A report's source run doesn't exist for this tenant, has the wrong type, or isn't done."""
 
@@ -158,7 +162,16 @@ class Runner:
         as_of: date | None,
         idempotency_key: str,
     ) -> tuple[RunRecord, bool]:
-        """Start a run. Returns `(run, created)`; `created` is False for an idempotent replay."""
+        """Start a run. Returns `(run, created)`; `created` is False for an idempotent replay.
+
+        A report run is judged as of its source run's date: its findings and evidence were
+        assessed on that date. Asking for a different date is refused, not silently changed.
+        """
+        seed, source_as_of = await self._seed(principal, request)
+        if source_as_of is not None:
+            if as_of is not None and as_of != source_as_of:
+                raise ReportAsOfMismatch
+            as_of = source_as_of
         as_of = as_of or self._clock.now().date()
         digest = request_hash(request, as_of)
         existing = await self._store.find_by_idempotency_key(principal.tenant_id, idempotency_key)
@@ -168,7 +181,6 @@ class Runner:
             return existing, False
 
         run_uuid = uuid.uuid5(_RUN_NAMESPACE, self._ids.new_id())
-        seed = await self._seed(principal, request)
         state = CaseState(
             run_id=run_uuid,
             tenant_id=principal.tenant_id,
@@ -216,11 +228,13 @@ class Runner:
         self._spawn(run, state)
         return run, True
 
-    async def _seed(self, principal: Principal, request: TaskRequest) -> dict[str, Any]:
+    async def _seed(
+        self, principal: Principal, request: TaskRequest
+    ) -> tuple[dict[str, Any], date | None]:
         """A report run starts from its source run's state; the reporting node keeps only
         approved items."""
         if not isinstance(request, ReportRequest):
-            return {}
+            return {}, None
         source = await self._store.get_run(principal.tenant_id, request.source_run_id)
         if (
             source is None
@@ -237,7 +251,7 @@ class Runner:
             "draft_tasks": state.draft_tasks,
             "evidence": state.evidence,
             "obligations": state.obligations,
-        }
+        }, source.as_of
 
     # ------------------------------------------------------------ execution
 
@@ -273,6 +287,7 @@ class Runner:
             state.budget.model_dump(mode="json") if state is not None else None
         )
         await self._store.update_run(
+            run.tenant_id,
             run.run_id,
             status=status,
             updated_at=now,
@@ -347,8 +362,10 @@ class Runner:
             )
             raise ApprovalRefused(refusal)
 
+        resume_payload = resume.model_dump(mode="json")
         decided = approval.model_copy(
             update={
+                "resume": resume_payload,
                 "status": "decided",
                 "decision": decision,
                 "decided_by": principal.user_id,
@@ -358,9 +375,11 @@ class Runner:
         )
         if not await self._store.decide_approval(decided):
             raise ApprovalNotPending
-        await self._store.update_run(run.run_id, status="running", updated_at=self._clock.now())
+        await self._store.update_run(
+            run.tenant_id, run.run_id, status="running", updated_at=self._clock.now()
+        )
         self.events.publish(run.run_id, {"type": "status", "status": "running"})
-        self._spawn(run, Command(resume=resume.model_dump(mode="json")))
+        self._spawn(run, Command(resume=resume_payload))
         return run.model_copy(update={"status": "running"})
 
     # ------------------------------------------------------------ reads and recovery
@@ -380,9 +399,40 @@ class Runner:
         return await self._store.list_approvals(principal.tenant_id, status)
 
     async def recover(self) -> int:
-        """Resume runs a crash left `running`, from their last checkpoint."""
+        """Resume runs a crash left `running`, from their last checkpoint.
+
+        - Mid-run: continue from the last checkpoint.
+        - Paused at a gate whose approval was decided but not yet applied (the crash came between
+          `decide` and the resume): replay the stored decision into the gate, which re-checks it.
+        - Paused at a gate with nothing decided: re-open the approval and wait.
+        - Never checkpointed: nothing to resume from, so the run fails safely.
+        """
         stranded = await self._store.list_runs_with_status("running")
         for run in stranded:
-            log.info("run_recovered", run_id=run.run_id)
+            snapshot = await self._graph.aget_state(self._thread(run.run_id))
+            if not snapshot.values:
+                log.warning("run_unrecoverable", run_id=run.run_id)
+                now = self._clock.now()
+                await self._store.update_run(
+                    run.tenant_id, run.run_id, status="failed", updated_at=now, ended_at=now
+                )
+                continue
+            pending = [i.value for i in snapshot.interrupts]
+            if pending:
+                approval_id = InterruptPayload.model_validate(pending[0]).approval_id
+                approval = await self._store.get_approval(run.tenant_id, approval_id)
+                if approval is not None and approval.resume is not None:
+                    log.info("run_recovered", run_id=run.run_id, resume="decision")
+                    self._spawn(run, Command(resume=approval.resume))
+                else:
+                    await self._open_approvals(run, pending)
+                    await self._store.update_run(
+                        run.tenant_id,
+                        run.run_id,
+                        status="awaiting_human",
+                        updated_at=self._clock.now(),
+                    )
+                continue
+            log.info("run_recovered", run_id=run.run_id, resume="checkpoint")
             self._spawn(run, None)
         return len(stranded)

@@ -53,3 +53,6 @@ class ApprovalRequest(DomainModel):
     reason: str | None = None
     created_at: AwareDatetime
     decided_at: AwareDatetime | None = None
+    # The full decision as the paused graph receives it (approver, reason, edits). Stored so a
+    # decision recorded just before a crash is still applied on restart. Never returned by the API.
+    resume: dict[str, JsonValue] | None = None

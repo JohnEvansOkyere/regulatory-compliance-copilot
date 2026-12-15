@@ -21,6 +21,7 @@ from financial_docs_copilot.agents.tools.schemas import (
 )
 from financial_docs_copilot.domain.changes import ObligationChange, RemediationTaskDraft
 from financial_docs_copilot.domain.errors import SafeError
+from financial_docs_copilot.services.decision_language import decision_language_violations
 
 AGENT = "monitoring"
 
@@ -105,6 +106,9 @@ async def monitoring(state: CaseState, deps: AgentDeps) -> Update:
             title=task.title,
             description=task.description,
             owner_department=task.owner_department,
+            needs_human_review=bool(
+                decision_language_violations(f"{task.title}. {task.description}")
+            ),
         )
         for index, task in enumerate(outcome.value.tasks, start=1)
         if task.source_id in change_ids

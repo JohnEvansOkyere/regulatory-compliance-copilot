@@ -288,3 +288,25 @@ def test_unknown_run_and_approval_are_404(make_client: Callable[..., TestClient]
         "/api/v1/approvals/nope", json={"decision": "approve"}, headers=_auth(OFFICER)
     )
     assert response.status_code == 404
+
+
+def test_report_run_uses_its_source_runs_as_of(make_client: Callable[..., TestClient]) -> None:
+    """RAG review: a report is judged as of the date its source run was assessed."""
+    client = make_client()
+    source_id = launch(client, GAP, "k-gap")
+    wait_status(client, source_id, "awaiting_human")
+    (approval,) = client.get("/api/v1/approvals?status=pending", headers=_auth(OFFICER)).json()
+    client.post(
+        f"/api/v1/approvals/{approval['approval_id']}",
+        json={"decision": "approve"},
+        headers=_auth(OFFICER),
+    )
+    wait_status(client, source_id, "completed")
+
+    report = {"request": {"kind": "report", "report_kind": "gap", "source_run_id": source_id}}
+    other_date = {**report, "as_of": "2026-12-01"}
+    refused = client.post("/api/v1/runs", json=other_date, headers=_auth(ANALYST, "k-r1"))
+    assert refused.status_code == 422
+    report_id = launch(client, report, "k-r2")
+    run = client.get(f"/api/v1/runs/{report_id}", headers=_auth(ANALYST)).json()
+    assert run["as_of"] == GAP["as_of"]

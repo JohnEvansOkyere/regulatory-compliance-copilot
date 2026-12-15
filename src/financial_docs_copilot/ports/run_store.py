@@ -38,6 +38,7 @@ class RunStore(RunRecorder, Protocol):
 
     async def update_run(
         self,
+        tenant_id: str,
         run_id: str,
         *,
         status: RunStatus,

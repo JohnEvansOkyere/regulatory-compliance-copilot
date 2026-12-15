@@ -4,16 +4,16 @@ Agents: read this first and update it last (AGENTS.md §2). Record only **observ
 What's *built* is tracked here, and what's *understood* is tracked in [LEARNING_PATH.md](LEARNING_PATH.md).
 
 ## Current state
-- **Active milestone:** [M1 — Agent runtime skeleton](milestones/M1_agent_runtime.md)
-- **Last updated:** 2026-12-14
-- **Latest:** M1 implementation complete (slices 1–3, 2026-12-14): every M1 acceptance test is automated and passing (`make check`: 239 passed; `make test-integration`: 4 passed on Postgres). It isn't closed yet: `/close-milestone` (independent security and RAG-eval reviews) is next.
+- **Active milestone:** [M2 — Regulatory corpus ingestion](milestones/M2_corpus_ingestion.md) (not started; needs the owner's manifest verification below)
+- **Last updated:** 2026-12-15
+- **Latest:** **M1 closed (2026-12-15).** All 11 acceptance tests are automated and passing. Independent security and RAG/eval reviews found no blockers. 12 confirmed findings were fixed with regression tests, and 5 are listed under Known gaps. Final gate: `make check` 269 passed, and `make test-integration` 5 passed on Postgres, 3 consecutive runs.
 - **Baseline:** the repo has been re-scoped to **RegComply GH** (a Regulatory Compliance Copilot). Specs, the agent design, and milestones are written. Tooling (uv, ruff, mypy strict, pytest, CI, Makefile) and the architecture fitness tests are in place, and `make check` passes. No application code yet.
 
 ## Milestone status
 | ID | Name | Status | Date | Evidence |
 |---|---|---|---|---|
 | M0 | Platform foundation | ✅ | 2026-12-14 | M0-AT1…AT8 automated and passing (`make check`: 64 passed, 0 failed); `/health` checked live with uvicorn + curl |
-| M1 | Agent runtime skeleton (6 agents wired) | 🟨 | 2026-12-14 | AT1–AT11 automated and passing (AT7 on Postgres); live run verified via uvicorn + curl. Awaiting `/close-milestone` reviews |
+| M1 | Agent runtime skeleton (6 agents wired) | ✅ | 2026-12-15 | AT1–AT11 automated and passing (`make check` 269 passed; `make test-integration` 5 passed incl. AT7 on Postgres). Live gap run via uvicorn + curl. Security + RAG/eval reviews: 0 blockers; confirmed findings fixed (ADR-013) |
 | M2 | Regulatory corpus ingestion | ⬜ | | |
 | M3 | Hybrid retrieval + eval harness | ⬜ | | |
 | M4 | Module A: Knowledge Assistant | ⬜ | | |
@@ -41,7 +41,12 @@ _None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. 
 - Dev Postgres now listens on host port **5433** (5432 was taken by another local Postgres). CI still uses 5432 on its own runner. A developer `.env` created before this change must update `DATABASE_URL` to `:5433`.
 - M1 slice 2: the supervisor classifies QA intent but doesn't decompose multi-part questions yet (`decompose_question` is allow-listed; used in M4).
 - M1 slice 2: `review_obligations` is implemented (payload + checks, unit-tested) but wired into the graph only in M5 (ADR-011).
-- M1 slice 2: the citation verifier checks exact substring + existence; the explicit in-force/version check arrives in M4 (M1 evidence already comes from as-of-filtered tools).
+- M1: the citation verifier checks existence, exact substring, a minimum quote size, and that stated durations, percentages and cedi amounts appear in the quote. Whether a quote *supports* a statement in general (entailment), and the explicit in-force/version check, arrive in M4. M1 evidence and obligations come from as-of-filtered tools.
+- M1 review (RAG #6): when the research tool loop's final grade is invalid, the node goes straight to human review with no retry. INV-07's retry applies to structured calls only, until the real tool-loop adapter lands (M4).
+- M1 review (security #6): approving or editing a gate also accepts items flagged `needs_human_review` without individual acknowledgement. Requiring explicit acknowledgement is a review-UX change for M6/M10.
+- M1 review (security #8): LLM turns *inside* a tool loop aren't charged against `max_steps` one by one. Only `max_iterations` caps them (see also the token note below). Fix with the real tool-loop adapter (M4).
+- M1 review (suspected): the append-only audit trigger can be dropped by the table's owner. In deployment the app must connect as a role that doesn't own the tables (M9 hardening).
+- M1 review: report runs take their source run's as-of date. Gap runs gather no provision evidence in M1, so findings carry provenance through their obligation only (`evidence_ids` empty) until M6.
 - M1 slice 3: if a crash interrupts a node mid-execution, its already-recorded steps may be recorded again when the node re-runs (not at interrupts; ADR-012).
 - M1 slice 3: SSE history is per process. After a restart `/events` reports only the stored status.
 - M1 slice 3: `latency_ms` is 0 for fixture tools (they finish in under 0.5 ms). Real tools measure real latency.
@@ -63,3 +68,4 @@ _None yet (M0 has no eval metrics). Link committed reports in `evals/reports/`. 
 | 2026-12-14 | M1 (slice 1/3) | `CaseState` + reducers, domain models (`Role`/`Principal` moved to `domain.access`), `config/agents.yaml` + fail-fast loader (wired into app startup), 17 typed stub tools on synthetic fixtures, `ToolRegistry` (allow-list, role, read-only, injected scope, audited refusals, retry), budgets, `ScriptedMockLLM`, validate→retry→human-review helper, AT10 architecture test. Added `pyyaml` (owner-approved). ADR-010. `make check`: 164 passed | f9da52c |
 | 2026-12-14 | M1 (slice 2/3) | Supervisor + research, citation verifier, policy analysis, gap analysis (`Send` fan-out), monitoring, reporting nodes; HITL gates for findings/tasks/publication; `build_graph` + Mermaid export (`make graph`, `docs/generated/graph.md`); risk rule matrix (domain), citation verification + decision-language guard (services); 27 graph tests. Added `langgraph`. ADR-011. `make check`: 224 passed | b19697c |
 | 2026-12-14 | M1 (slice 3/3) | Alembic `0001` (runs, steps, approvals, append-only audit trigger), `SqlRunStore` + in-memory store, Postgres checkpointer with strict derived serde allow-list, in-process `Runner` (launch, decide, recover), SSE event bus, `/api/v1/runs` + `/api/v1/approvals`, composition root (`bootstrap.py`), demo mock script, integration tests (AT7, crash recovery, store). Dev DB on port 5433. Added `langgraph-checkpoint-postgres`, `sqlalchemy`, `alembic`, `psycopg[binary]`. ADR-012. `make check` 239 passed; `make test-integration` 4 passed (5 consecutive runs) | (this commit) |
+| 2026-12-15 | M1 close | `/close-milestone`: independent security and RAG/eval reviews (0 blockers). Fixed: decision-language bypasses (normalisation + more patterns; body sentences and drafted tasks now guarded), fragment/contradicting citations (min quote size, quantity check, quote offsets), abstaining answers keep no claims, obligations filtered by as-of + verified, unsupported 'covered' → unclear with no invented evidence IDs, reports cite only verified evidence, report as-of inherits source run, decision lost on crash between approve and resume (Alembic `0002` stores the decision; recovery replays it), tenant filter in every write, SoD can't be disabled outside dev/test, bounded SSE history. ADR-013. `make check` 269 passed; `make test-integration` 5 passed ×3 | (this commit) |

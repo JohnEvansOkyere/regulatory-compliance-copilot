@@ -212,12 +212,19 @@ async def follow_cross_reference(
 async def list_obligations(
     args: ListObligationsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> ListObligationsResult:
-    """List register obligations, optionally filtered by instrument or topic."""
+    """List verified register obligations in force on the run's as-of date, optionally filtered
+    by instrument or topic. Unverified (`suggested`) and rejected obligations are never listed."""
+    in_force_provisions = {
+        p.get("provision_id")
+        for p in deps.fixtures.public("provisions")
+        if in_force(p, ctx.as_of)  # INV-06: deterministic
+    }
     obligations = [ObligationRef.model_validate(r) for r in deps.fixtures.public("obligations")]
     selected = [
         o
         for o in obligations
-        if o.status != "rejected"
+        if o.status == "verified"
+        and o.provision_id in in_force_provisions
         and (not args.instrument_ids or o.provenance.instrument_id in args.instrument_ids)
         and (not args.topic_tags or set(args.topic_tags) & set(o.topic_tags))
     ]

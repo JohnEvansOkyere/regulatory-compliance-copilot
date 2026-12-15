@@ -331,3 +331,26 @@ async def test_state_changing_tool_is_refused(
 def test_duplicate_tool_names_rejected(tracer: Tracer, fixtures: SpyFixtureSource) -> None:
     with pytest.raises(ValueError, match="registered twice"):
         _custom_registry(tracer, fixtures, ALL_TOOLS[0], ALL_TOOLS[0])
+
+
+async def test_list_obligations_respects_as_of_and_verification(
+    registry: ToolRegistry, make_ctx: Callable[..., ToolContext]
+) -> None:
+    """RAG review #3: only verified obligations whose provision is in force are listed."""
+    from datetime import date
+
+    from financial_docs_copilot.agents.tools.schemas import ListObligationsResult
+
+    current = await registry.invoke("research", "list_obligations", {}, make_ctx())
+    assert isinstance(current.result, ListObligationsResult)
+    assert {o.obligation_id for o in current.result.obligations} == {
+        "obl-cdd-verify",
+        "obl-records-6y",
+        "obl-str-24h",
+    }
+    assert all(o.status == "verified" for o in current.result.obligations)
+
+    early = make_ctx().model_copy(update={"as_of": date(2025, 6, 30)})
+    before = await registry.invoke("research", "list_obligations", {}, early)
+    assert isinstance(before.result, ListObligationsResult)
+    assert before.result.obligations == []

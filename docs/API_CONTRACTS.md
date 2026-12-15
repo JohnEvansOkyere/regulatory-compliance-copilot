@@ -41,7 +41,7 @@ The HTTP status is always authoritative. New codes may be added without a versio
 
 ## Runs, approvals, tasks, reports
 - `GET /api/v1/runs/{id}` (status, steps, tools, tokens, cost, timing) · `GET /api/v1/runs/{id}/events` (SSE)
-- `POST /api/v1/runs` **(dev/test only, M1; 404 elsewhere; analyst+)** `{request: {kind: qa|gap_analysis|change_analysis|report, ...}, as_of?}` + required `Idempotency-Key` → `202 {run_id, status}`. A replay returns the same run with `Idempotent-Replayed: true`. The same key with a different body is 409 `idempotency_conflict`. A report whose source run isn't a completed run of the right type is 409.
+- `POST /api/v1/runs` **(dev/test only, M1; 404 elsewhere; analyst+)** `{request: {kind: qa|gap_analysis|change_analysis|report, ...}, as_of?}` + required `Idempotency-Key` → `202 {run_id, status}`. A replay returns the same run with `Idempotent-Replayed: true`. The same key with a different body is 409 `idempotency_conflict`. A report whose source run isn't a completed run of the right type is 409. A report run uses its source run's `as_of`; passing a different one is 422.
 - `GET /api/v1/runs/{id}` returns IDs, enums, counts and timings only: steps (`node, mode, kind, tool, model, prompt_version, tokens_in/out, latency_ms, outcome, item_id`), totals, budget, and a summary (plan, findings' coverage/risk/review status, task and approval IDs, error codes). Never document text or model output.
 - SSE events: `status`, `node`, `approval`. Each has a `seq`, and the stream ends when the run pauses for a human or finishes.
 - `GET /api/v1/approvals?status=pending` · `POST /api/v1/approvals/{id}` `{decision: approve|reject|edit, edits?, reason}` (compliance_officer). Resumes the paused graph.

@@ -119,6 +119,20 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 - **Consequences:** durable, inspectable runs on the existing Postgres. Steps of a node interrupted mid-execution by a crash may be recorded twice when the node re-runs. That doesn't happen at interrupts (AT7), and dedup is revisited with M9 hardening.
 - **Revisit when:** runs must survive a process holding SSE subscribers (then use Postgres LISTEN/NOTIFY), or run volume needs a worker queue (M9).
 
+## ADR-013 — M1 close-out: review findings and the rules they set
+- **Date:** 2026-12-15 · **Status:** accepted (M1 close)
+- **Context:** independent security and RAG/eval reviews of the whole M1 diff found no blockers, but several should-fix issues.
+- **Decision:**
+  - **Approvals survive a crash.** The full decision (approver, reason, edits) is stored on the approval row (Alembic `0002`, `resume_payload`, never returned by the API). At startup, a run paused at a gate whose approval is decided is resumed *with that decision*. The gate re-checks it, and that's where `approval.decided` is audited. A run that never reached a checkpoint is marked `failed`.
+  - **Writes are tenant-filtered too.** `update_run` and `decide_approval` include `tenant_id` in the query, not only reads (INV-13 defence in depth).
+  - **Decision-language guard.** Text is normalised before matching (NFKC, Unicode dashes, whitespace). Paraphrases are covered: meets/satisfies requirements, conforms to, in breach/violation of, no compliance gaps. It now checks *every* report sentence and model-drafted task text, not only the executive summary. It stays a deterministic floor; M8 adds the adversarial eval gate.
+  - **Citation rule.** A quote must be at least 3 words and 12 characters, and an exact substring. Every duration, percentage or cedi amount in the statement must appear in the claim's surviving quotes. Surviving citations record `quote_start/quote_end`. An answer that abstains keeps no claims.
+  - **Gap findings.** A `covered`/`partial` assessment with no real policy segment becomes `unclear` and is flagged. Findings don't claim evidence IDs that don't exist. `list_obligations` returns only `verified` obligations whose provision is in force on the run's as-of date.
+  - **Reports.** Report runs are judged as of their source run's date. A different `as_of` is refused (422). Executive-summary sentences may cite only `verified` evidence.
+  - **Segregation of duties** can be disabled only in development/test (settings validation, like dev tokens).
+- **Deferred (Known gaps in PROGRESS):** retry for invalid tool-loop output and per-iteration step charging (with the real tool-loop adapter, M4); explicit acknowledgement of flagged items on bulk approval (M6/M10); a non-owner database role for the app (M9); entailment beyond quantities (M4).
+- **Consequences:** fewer false "verified" claims and verdicts, at the cost of some legitimate short quotes being rejected (an answer then abstains). Thresholds are to be tuned against the M3/M4 eval sets.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

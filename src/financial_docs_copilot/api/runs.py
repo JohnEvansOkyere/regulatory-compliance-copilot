@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from financial_docs_copilot.agents.runner import (
     IdempotencyMismatch,
+    ReportAsOfMismatch,
     Runner,
     RunNotFound,
     SourceRunUnavailable,
@@ -29,6 +30,7 @@ from financial_docs_copilot.core.errors import (
     Conflict,
     IdempotencyConflict,
     NotFound,
+    ValidationFailed,
 )
 from financial_docs_copilot.core.security import Principal, Role, require_role
 from financial_docs_copilot.domain.runtime import NodeMode, StepKind, StepOutcome
@@ -132,6 +134,10 @@ async def launch_run(
         )
     except IdempotencyMismatch:
         raise IdempotencyConflict() from None
+    except ReportAsOfMismatch:
+        raise ValidationFailed(
+            "A report uses its source run's as-of date; omit as_of or pass the same date."
+        ) from None
     except SourceRunUnavailable:
         raise Conflict("The source run is not a completed run of the right type.") from None
     if not created:

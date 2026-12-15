@@ -157,7 +157,11 @@ async def gap_analysis(branch: GapBranch, deps: AgentDeps) -> Update:
     assessment = outcome.value
     cited = [s for s in assessment.policy_segment_ids if s in known_ids]
     invented = len(cited) != len(assessment.policy_segment_ids)  # INV-04
-    decision = reconcile_coverage(assessment.coverage, thresholds)
+    claimed = assessment.coverage
+    unsupported = claimed in ("covered", "partial") and not cited
+    if unsupported:
+        claimed = "unclear"  # a coverage claim needs at least one real policy segment
+    decision = reconcile_coverage(claimed, thresholds)
     risk = suggest_risk(decision.coverage, obligation.modality, thresholds)
     rationale = assessment.rationale
     if decision.basis:
@@ -168,11 +172,13 @@ async def gap_analysis(branch: GapBranch, deps: AgentDeps) -> Update:
             obligation_id=obligation.obligation_id,
             coverage=decision.coverage,
             policy_segment_ids=cited,
-            evidence_ids=[f"ev-{obligation.provision_id}"],
+            # Provenance comes from the obligation itself (obligation_id -> its provenance).
+            # Gap runs gather no provision evidence in M1, so no evidence IDs are claimed here.
+            evidence_ids=[],
             rationale=rationale,
             suggested_risk=risk.risk,
             risk_basis=risk.basis,
             suggested_action=assessment.suggested_action,
-            needs_human_review=invented or decision.overridden,
+            needs_human_review=invented or unsupported or decision.overridden,
         )
     )

@@ -155,6 +155,15 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         return self
 
+    @model_validator(mode="after")
+    def _segregation_of_duties_only_off_in_dev_or_test(self) -> Self:
+        # INV-01/INV-11: whoever starts a run must not approve it, outside local work.
+        if not self.segregation_of_duties and self.app_env not in DEV_TOKEN_ENVS:
+            allowed = ", ".join(sorted(DEV_TOKEN_ENVS))
+            msg = f"SEGREGATION_OF_DUTIES=false is only allowed when APP_ENV is one of: {allowed}"
+            raise ValueError(msg)
+        return self
+
 
 def get_settings(conn: HTTPConnection) -> Settings:
     """FastAPI dependency: the Settings instance the app was created with."""

@@ -1,8 +1,9 @@
 """In-process run events for `GET /runs/{id}/events` (SSE).
 
-Events carry node names, statuses and IDs only (INV-15). History is kept per run in this process,
-so a late subscriber still sees the whole run. After a restart, the API falls back to the stored
-status. A stream ends when the run pauses for a human or finishes.
+Events carry node names, statuses and IDs only (INV-15). History is kept per run in this process
+(the most recent `MAX_RUNS_TRACKED` runs), so a late subscriber still sees the whole run. After a
+restart, the API falls back to the stored status. A stream ends when the run pauses for a human
+or finishes.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from financial_docs_copilot.domain.runs import TERMINAL_RUN_STATUSES
 
 Event = dict[str, JsonValue]
 MAX_EVENTS_PER_RUN = 1000
+MAX_RUNS_TRACKED = 500  # oldest runs' histories are forgotten first (bounded memory)
 STREAM_END_STATUSES = TERMINAL_RUN_STATUSES | {"awaiting_human"}
 
 
@@ -32,6 +34,9 @@ class RunEventBus:
         return run_id in self._history
 
     def publish(self, run_id: str, event: Event) -> None:
+        if run_id not in self._history and len(self._history) >= MAX_RUNS_TRACKED:
+            oldest = next(iter(self._history))  # dicts keep insertion order
+            del self._history[oldest]
         history = self._history.setdefault(run_id, [])
         if len(history) >= MAX_EVENTS_PER_RUN:
             del history[0]

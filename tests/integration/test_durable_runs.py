@@ -108,6 +108,50 @@ async def test_m1_at7_restart_after_interrupt_resumes_without_duplicate_steps(
         assert audit == ["run.started", "approval.decided"]
 
 
+async def test_decision_recorded_just_before_a_crash_is_applied_on_restart(
+    database_url: str,
+) -> None:
+    """Security review: a crash between recording a decision and resuming must not lose it."""
+    async with runtime(database_url, ScriptedMockLLM(gap_script())) as first:
+        run, _ = await first.runner.launch(
+            ANALYST, GapAnalysisRequest(policy_id="pol-a-aml"), as_of=AS_OF, idempotency_key="sod"
+        )
+        await first.runner.wait_idle()
+        (approval,) = await first.store.list_approvals("tenant-a", "pending")
+        # Exactly what `decide` persists before it resumes the graph; then the process "dies".
+        resume = {
+            "approval_id": approval.approval_id,
+            "decision": "approve",
+            "approver": OFFICER.model_dump(mode="json"),
+            "reason": None,
+            "edits": [],
+        }
+        decided = approval.model_copy(
+            update={
+                "status": "decided",
+                "decision": "approve",
+                "decided_by": OFFICER.user_id,
+                "decided_at": datetime(2026, 6, 30, 9, 5, tzinfo=UTC),
+                "resume": resume,
+            }
+        )
+        assert await first.store.decide_approval(decided)
+        await first.store.update_run(
+            "tenant-a", run.run_id, status="running", updated_at=decided.decided_at
+        )
+    async with runtime(database_url, ScriptedMockLLM([])) as second:
+        await second.runner.wait_idle()
+        done = await second.store.get_run("tenant-a", run.run_id)
+        assert done is not None
+        assert done.status == "completed"
+        view = await second.runner.view(OFFICER, run.run_id)
+        assert view.state is not None
+        assert {f.review_status for f in view.state.findings} == {"accepted"}
+        audit = [e.event_type for e in await second.store.list_audit("tenant-a", run.run_id)]
+        assert audit == ["run.started", "approval.decided"]
+        assert await second.store.list_approvals("tenant-a", "pending") == []
+
+
 async def test_crashed_run_is_recovered_from_its_checkpoint(database_url: str) -> None:
     hanging = HangingLLM()
     async with runtime(database_url, hanging) as first:

@@ -66,7 +66,10 @@ async def reporting(state: CaseState, deps: AgentDeps) -> Update:
         return {}
     request = state.request
     kit = NodeKit.for_state(deps, AGENT, state)
-    body = _body(state, request.report_kind)
+    # Every sentence is guarded, body included: approved task titles are model-drafted (INV-01).
+    drafted = _body(state, request.report_kind)
+    body = [s for s in drafted if not decision_language_violations(s.text)]
+    body_violations = len(drafted) - len(body)
     if not body:
         kit.errors.append(
             SafeError(
@@ -80,7 +83,8 @@ async def reporting(state: CaseState, deps: AgentDeps) -> Update:
     known = {
         "finding_ids": {i for s in body for i in s.finding_ids},
         "change_ids": {i for s in body for i in s.change_ids},
-        "citation_ids": {e.evidence_id for e in state.evidence},
+        # Only evidence the citation verifier confirmed can be cited (INV-08).
+        "citation_ids": {e.evidence_id for e in state.evidence if e.verification == "verified"},
     }
     outcome = await kit.structured(
         ExecutiveSummary,
@@ -94,7 +98,7 @@ async def reporting(state: CaseState, deps: AgentDeps) -> Update:
         return kit.finish(status="escalated")
 
     summary: list[ReportSentence] = []
-    violations = 0
+    violations = body_violations
     needs_review = outcome.value is None
     for sentence in outcome.value.sentences if outcome.value else []:
         refs_known = all(set(getattr(sentence, field)) <= ids for field, ids in known.items())

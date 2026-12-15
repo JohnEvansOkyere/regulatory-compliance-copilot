@@ -21,10 +21,10 @@ EVIDENCE = EvidenceItem(
 )
 
 
-def _claim(claim_id: str, *citations: tuple[str, str]) -> Claim:
+def _claim(claim_id: str, *citations: tuple[str, str], statement: str = "s") -> Claim:
     return Claim(
         claim_id=claim_id,
-        statement="s",
+        statement=statement,
         citations=[Citation(evidence_id=e, quote=q) for e, q in citations],
     )
 
@@ -61,3 +61,59 @@ def test_removed_evidence_cannot_be_cited() -> None:
 def test_existing_abstention_reason_is_kept() -> None:
     answer = AnswerDraft(abstained=True, abstention_reason="out_of_scope")
     assert verify_citations(answer, []).answer.abstention_reason == "out_of_scope"
+
+
+def test_fragment_quotes_cannot_support_a_claim() -> None:
+    """A real but tiny quote ("years", "the") is not evidence for an invented statement."""
+    answer = AnswerDraft(
+        claims=[
+            _claim("tiny", ("ev-1", "years")),
+            _claim("article", ("ev-1", "the")),
+            _claim("space", ("ev-1", " ")),
+        ]
+    )
+    result = verify_citations(answer, [EVIDENCE])
+    assert result.answer.claims == []
+    assert result.answer.abstained
+    assert result.evidence[0].verification == "unverified"
+
+
+def test_stated_quantities_must_appear_in_the_quote() -> None:
+    """Reviewer case: a real quote attached to a contradicting duration is removed."""
+    answer = AnswerDraft(
+        claims=[
+            _claim(
+                "contradicts",
+                ("ev-1", "shall keep records for at least six years"),
+                statement="Records may be destroyed after one year.",
+            ),
+            _claim(
+                "matches",
+                ("ev-1", "shall keep records for at least six years"),
+                statement="Records must be kept for at least six years.",
+            ),
+        ]
+    )
+    result = verify_citations(answer, [EVIDENCE])
+    assert [c.claim_id for c in result.answer.claims] == ["matches"]
+    assert result.removed_claim_ids == ["contradicts"]
+
+
+def test_surviving_citations_carry_offsets() -> None:
+    quote = "at least six years"
+    result = verify_citations(AnswerDraft(claims=[_claim("ok", ("ev-1", quote))]), [EVIDENCE])
+    (citation,) = result.answer.claims[0].citations
+    assert citation.quote_start is not None and citation.quote_end is not None
+    assert TEXT[citation.quote_start : citation.quote_end] == quote
+
+
+def test_an_abstaining_answer_keeps_no_claims() -> None:
+    answer = AnswerDraft(
+        abstained=True,
+        abstention_reason="insufficient_evidence",
+        claims=[_claim("ok", ("ev-1", "at least six years"))],
+    )
+    result = verify_citations(answer, [EVIDENCE])
+    assert result.answer.claims == []
+    assert result.answer.abstention_reason == "insufficient_evidence"
+    assert result.evidence[0].verification == "unverified"

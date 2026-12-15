@@ -87,6 +87,7 @@ approvals = Table(
     Column("reason", Text),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("decided_at", DateTime(timezone=True)),
+    Column("resume_payload", JSONB),
     Index("ix_approvals_tenant_status", "tenant_id", "status"),
 )
 

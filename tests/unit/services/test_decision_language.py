@@ -17,6 +17,20 @@ from financial_docs_copilot.services.decision_language import decision_language_
         "We guarantee the policy meets the directive.",
         "This report certifies the policy.",
         "This constitutes legal advice.",
+        # Reviewer-found bypasses (M1 close): spacing, look-alike dashes, paraphrases.
+        "The institution is non compliant with s.13.",
+        "The institution is non\u2011compliant with s.13.",
+        "The bank is NON\u2014COMPLIANT.",
+        "The policy meets all regulatory requirements.",
+        "The policy meets all requirements of the Act.",
+        "The policy fully satisfies the directive.",
+        "The policy satisfies the obligation.",
+        "The bank is not in breach of s.12.",
+        "The bank is in violation of the directive.",
+        "There are no compliance gaps.",
+        "No gaps remain.",
+        "The policy conforms to the regulations.",
+        "The   institution\tis   compliant.",
     ],
 )
 def test_flags_verdicts_and_guarantees(text: str) -> None:
@@ -29,6 +43,10 @@ def test_flags_verdicts_and_guarantees(text: str) -> None:
         "One obligation shows a suggested partial gap.",
         "Suggested coverage is partial; a reviewer should confirm.",
         "The compliance team should review section 4.2.",
+        "Suggested: update the retention period to six years.",
+        "Obligation obl-str-24h: suggested coverage missing, suggested risk high.",
+        "A reviewer should check whether section 4.2 addresses the requirement.",
+        "The directive requires records to be kept for six years.",
     ],
 )
 def test_allows_suggestion_language(text: str) -> None:

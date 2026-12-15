@@ -100,6 +100,7 @@ def _approval(row: Any) -> ApprovalRequest:
         reason=row.reason,
         created_at=row.created_at,
         decided_at=row.decided_at,
+        resume=row.resume_payload,
     )
 
 
@@ -213,6 +214,7 @@ class SqlRunStore:
 
     async def update_run(
         self,
+        tenant_id: str,
         run_id: str,
         *,
         status: RunStatus,
@@ -226,7 +228,11 @@ class SqlRunStore:
         if ended_at is not None:
             values["ended_at"] = ended_at
         async with self._engine.begin() as conn:
-            await conn.execute(update(agent_runs).where(agent_runs.c.id == run_id).values(**values))
+            await conn.execute(
+                update(agent_runs)
+                .where(agent_runs.c.tenant_id == tenant_id, agent_runs.c.id == run_id)
+                .values(**values)
+            )
 
     async def list_runs_with_status(self, status: RunStatus) -> Sequence[RunRecord]:
         async with self._engine.connect() as conn:
@@ -271,6 +277,7 @@ class SqlRunStore:
                     reason=approval.reason,
                     created_at=approval.created_at,
                     decided_at=approval.decided_at,
+                    resume_payload=approval.resume,
                 )
                 .on_conflict_do_nothing(index_elements=["id"])
             )
@@ -300,13 +307,18 @@ class SqlRunStore:
         async with self._engine.begin() as conn:
             result = await conn.execute(
                 update(approvals)
-                .where(approvals.c.id == approval.approval_id, approvals.c.status == "pending")
+                .where(
+                    approvals.c.tenant_id == approval.tenant_id,
+                    approvals.c.id == approval.approval_id,
+                    approvals.c.status == "pending",
+                )
                 .values(
                     status=approval.status,
                     decision=approval.decision,
                     decided_by=approval.decided_by,
                     reason=approval.reason,
                     decided_at=approval.decided_at,
+                    resume_payload=approval.resume,
                 )
             )
             return result.rowcount == 1
