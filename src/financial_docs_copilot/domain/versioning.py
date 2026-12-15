@@ -19,11 +19,16 @@ Rules, in order, for each version of a requested instrument:
 7. Partial amendments (`amends` with a `provision_scope`) from verified, non-draft versions whose
    date has arrived are applied as provision overlays. Amendments with an unknown date, an
    unverified source or no scope mark the version's affected provisions as uncertain.
+
+A version whose stored text can't be read (`unreadable`: ingestion failed, no provisions; see
+`corpus.ingestion_issue`) goes to review instead of being in force, and its amendments are
+uncertain. It still *ends* the versions it supersedes or revokes: the old text stopped applying
+whether or not we can read the new one, so the old version never comes back (M2 review RAG S1).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from enum import StrEnum
 
@@ -31,8 +36,12 @@ from financial_docs_copilot.domain._base import DomainModel
 from financial_docs_copilot.domain.corpus import (
     InstrumentVersion,
     RelationType,
+    VersionRecord,
     VersionRelation,
     VersionStatus,
+    build_catalogue,
+    current_versions,
+    ingestion_issue,
 )
 
 
@@ -47,6 +56,7 @@ class ReviewReason(StrEnum):
     EFFECTIVE_DATE_UNKNOWN = "effective_date_unknown"
     END_DATE_UNKNOWN = "end_date_unknown"
     CONFLICTING_VERSIONS = "conflicting_versions"
+    UNREADABLE = "unreadable"  # stored text unusable: ingestion failed or found no provisions
 
 
 class AppliedAmendment(DomainModel):
@@ -147,6 +157,7 @@ def _amendments_for(
     relations: Sequence[VersionRelation],
     by_id: dict[str, InstrumentVersion],
     as_of: date,
+    unreadable: Mapping[str, str],
 ) -> tuple[tuple[AppliedAmendment, ...], tuple[UncertainAmendment, ...]]:
     applied: list[AppliedAmendment] = []
     uncertain: list[UncertainAmendment] = []
@@ -162,6 +173,8 @@ def _amendments_for(
             continue  # not yet effective: the amended text doesn't apply
         if source is None or not source.verified:
             reason = "amending version is unverified"
+        elif rel.from_version_id in unreadable:
+            reason = f"amending version is unreadable: {unreadable[rel.from_version_id]}"
         elif when is None:
             reason = "amendment date not stated"
         elif not rel.provision_scope:
@@ -191,12 +204,15 @@ def resolve_in_force(
     relations: Sequence[VersionRelation],
     instrument_ids: Iterable[str],
     as_of: date,
+    unreadable: Mapping[str, str] | None = None,
 ) -> InForceResolution:
     """Decide which versions of `instrument_ids` apply on `as_of` (see the module docstring).
 
     `versions` and `relations` are the corpus catalogue. Relations may point at versions of
     other instruments (a Notice amending a Directive), so pass the whole catalogue.
+    `unreadable` maps version IDs whose stored text can't be used to the reason.
     """
+    unreadable = unreadable or {}
     wanted = set(instrument_ids)
     by_id = {v.id: v for v in versions}
     excluded: list[ExcludedVersion] = []
@@ -284,7 +300,17 @@ def resolve_in_force(
             )
             continue
         v = found[0]
-        applied, uncertain = _amendments_for(v, relations, by_id, as_of)
+        if v.id in unreadable:
+            review.append(
+                ReviewItem(
+                    instrument_id=instrument_id,
+                    version_id=v.id,
+                    reason=ReviewReason.UNREADABLE,
+                    detail=unreadable[v.id],
+                )
+            )
+            continue
+        applied, uncertain = _amendments_for(v, relations, by_id, as_of, unreadable)
         in_force.append(
             InForceVersion(
                 instrument_id=instrument_id,
@@ -300,3 +326,19 @@ def resolve_in_force(
         needs_review=tuple(review),
         excluded=tuple(excluded),
     )
+
+
+def resolve_records(
+    records: Sequence[VersionRecord],
+    as_of: date,
+    instrument_ids: Iterable[str] | None = None,
+) -> InForceResolution:
+    """`resolve_in_force` over stored rows: the current row per manifest entry, with rows whose
+    text can't be read marked `unreadable`. Every reader of the corpus uses this, so the API,
+    the agent tools and retrieval agree on what is in force (INV-06)."""
+    versions, relations = build_catalogue(records)
+    unreadable = {
+        r.id: issue for r in current_versions(records) if (issue := ingestion_issue(r)) is not None
+    }
+    wanted = {v.instrument_id for v in versions} if instrument_ids is None else instrument_ids
+    return resolve_in_force(versions, relations, wanted, as_of, unreadable)

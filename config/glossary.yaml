@@ -1,0 +1,35 @@
+# Query expansion glossary (RAG_DESIGN §2.3, M3). Reviewed configuration, not model output.
+# Each term adds its expansions to a search; each expansion also adds the term back.
+# Keep entries to established meanings. Add a term only when it is used in Ghanaian
+# financial regulation or by compliance staff; never add an interpretation.
+version: "glossary.v1"
+terms:
+  KYC: ["know your customer"]
+  CDD: ["customer due diligence"]
+  EDD: ["enhanced due diligence"]
+  SDD: ["simplified due diligence"]
+  STR: ["suspicious transaction report"]
+  STRs: ["suspicious transaction reports"]
+  SAR: ["suspicious activity report"]
+  CTR: ["cash transaction report"]
+  CTRs: ["cash transaction reports"]
+  PEP: ["politically exposed person"]
+  PEPs: ["politically exposed persons"]
+  AML: ["anti-money laundering"]
+  CFT: ["countering the financing of terrorism"]
+  "AML/CFT": ["anti-money laundering", "countering the financing of terrorism"]
+  FIC: ["Financial Intelligence Centre"]
+  BoG: ["Bank of Ghana"]
+  MoMo: ["mobile money"]
+  EMI: ["electronic money issuer"]
+  EMIs: ["electronic money issuers"]
+  PSP: ["payment service provider"]
+  PSPs: ["payment service providers"]
+  MFI: ["microfinance institution"]
+  MFIs: ["microfinance institutions"]
+  "Ghana Card": ["national identification card", "national identity card"]
+  NIA: ["National Identification Authority"]
+  susu: ["susu collector", "deposit collection"]
+  "agent banking": ["banking agent"]
+  CISD: ["cyber and information security directive"]
+  DPC: ["Data Protection Commission"]

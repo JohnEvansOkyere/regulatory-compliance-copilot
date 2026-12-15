@@ -291,3 +291,25 @@ def extract_cross_references(
                 )
             )
     return tuple(out)
+
+
+def reference_targets(text: str) -> list[str]:
+    """Absolute provision references in free text ('section 12(3)(b)', 'paragraph 4.2',
+    'subsection (2) of section 4'), as normalised targets ('s.12 > (3)(b)'), in order of
+    appearance, without duplicates. Relative forms ('subsection (2)') need a citing provision
+    and are not returned. Used for direct lookup of references in search queries (M3)."""
+    found: list[tuple[int, str]] = []
+    taken: list[tuple[int, int]] = []
+    for m in _P_SUB_OF_SECTION.finditer(text):
+        taken.append(m.span())
+        found.append((m.start(), f"s.{m.group(2)} > ({m.group(1)})"))
+    for m in _P_NUMBERED.finditer(text):
+        if any(not (m.end() <= s or m.start() >= e) for s, e in taken):
+            continue
+        for item in _ITEM.finditer(m.group("items")):
+            found.append((m.start() + item.start(), _numbered_target(m.group("kw"), item.group(0))))
+    out: list[str] = []
+    for _, target in sorted(found):
+        if target not in out:
+            out.append(target)
+    return out

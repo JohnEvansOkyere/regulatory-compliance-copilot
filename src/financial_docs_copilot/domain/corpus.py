@@ -437,6 +437,40 @@ def current_versions(records: Sequence[VersionRecord]) -> list[VersionRecord]:
     return sorted(latest.values(), key=lambda r: (r.instrument_id, r.manifest_key))
 
 
+# A version's text can be read once parsing has produced a provision tree.
+READABLE_STATES = frozenset(
+    {
+        IngestionState.PARSED,
+        IngestionState.INDEXED,
+        IngestionState.OBLIGATIONS_SUGGESTED,
+        IngestionState.OBLIGATIONS_VERIFIED,
+    }
+)
+
+
+def ingestion_issue(record: VersionRecord) -> str | None:
+    """Why a stored row's text can't be relied on, or None.
+
+    A row with no file yet (`sha256` None) is unreadable too: it still ends the versions it
+    supersedes (`resolve_in_force` checks endings first), but it is never reported as in force
+    with nothing behind it. Low-quality OCR pages are handled per provision
+    (`provision_on_low_quality_page`).
+    """
+    if record.sha256 is None:
+        return "no file has been obtained for this version"
+    if record.ingestion_state not in READABLE_STATES:
+        return f"ingestion state is {record.ingestion_state.value}"
+    if record.provision_count == 0:
+        return "no provisions were found in the stored text"
+    return None
+
+
+def provision_on_low_quality_page(provision: Provision, low_pages: Sequence[int]) -> bool:
+    """The provision's own text touches a page whose OCR quality is below the threshold, so
+    its words may be misread and it must not be cited until a human checks it (RAG S1)."""
+    return any(provision.page_start <= n <= provision.page_end for n in low_pages)
+
+
 def build_catalogue(
     records: Sequence[VersionRecord],
 ) -> tuple[list[InstrumentVersion], list[VersionRelation]]:

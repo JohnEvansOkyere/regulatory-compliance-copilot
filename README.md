@@ -61,7 +61,7 @@ make up       # Postgres + pgvector
 make run      # API → http://127.0.0.1:8000/docs (from M0)
 make ui       # testing screen → http://127.0.0.1:8501 (second terminal, API running)
 ```
-The testing screen (`ui/`, Streamlit) is a developer tool for clicking through the API with the dev tokens: regulations and versions, provision lookup, corpus sync, agent runs and approvals. It is not the product UI (M10).
+The testing screen (`ui/`, Streamlit) is a simple tool for trying the system through its API with the dev tokens: browse regulations, run a task (question, gap check, change analysis, report) and approve or reject what it suggests. It is not the product UI (M10).
 
 ## Built with coding agents, deliberately
 Spec-driven development with AI coding agents:

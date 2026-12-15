@@ -151,3 +151,32 @@ async def test_amended_provision_cross_references_and_ancestors_follow_the_as_of
     refs_notice = await reader.cross_references(amended.provision_id, D("2026-01-01"))
     assert refs_target == refs_notice  # the amending text's references, not the old ones
     assert await reader.ancestors(target, D("2026-01-01")) != ()
+
+
+class _LowQualityStore(InMemoryCorpusStore):
+    """The synthetic store, with page 1 of one version reported as unreadable OCR."""
+
+    def __init__(self, inner: InMemoryCorpusStore, version_id: str) -> None:
+        self.__dict__.update(inner.__dict__)
+        self._degraded = version_id
+
+    async def list_versions(self, instrument_id: str | None = None):  # type: ignore[no-untyped-def]
+        rows = await super().list_versions(instrument_id)
+        return [
+            r.model_copy(update={"low_quality_pages": (1,)}) if r.id == self._degraded else r
+            for r in rows
+        ]
+
+
+async def test_provisions_on_low_quality_ocr_pages_are_not_served(
+    store: InMemoryCorpusStore,
+) -> None:
+    # M2 review RAG S1: a misread page must not be cited until a human checks it.
+    pid = await _pid(store, "syn-kyc@2025", "s.4 > 4.1")
+    assert await KnowledgeCorpusReader(store).provision(pid, D("2025-08-01")) is not None
+    (row,) = [
+        r for r in current_versions(await store.list_versions()) if r.manifest_key == "syn-kyc@2025"
+    ]
+    degraded = KnowledgeCorpusReader(_LowQualityStore(store, row.id))
+    assert await degraded.provision(pid, D("2025-08-01")) is None
+    assert await degraded.ancestors(pid, D("2025-08-01")) == ()

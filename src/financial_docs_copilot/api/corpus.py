@@ -29,10 +29,9 @@ from financial_docs_copilot.domain.corpus import (
     SyncStatus,
     VersionRecord,
     VersionStatus,
-    build_catalogue,
     current_versions,
 )
-from financial_docs_copilot.domain.versioning import resolve_in_force
+from financial_docs_copilot.domain.versioning import resolve_records
 from financial_docs_copilot.ports.corpus_store import CorpusStore, SyncAlreadyRunning
 from financial_docs_copilot.services.corpus_sync_jobs import CorpusSyncService
 
@@ -171,8 +170,7 @@ async def list_instruments(
         by_instrument.setdefault(r.instrument_id, []).append(r)
     resolution = None
     if as_of is not None:
-        versions, relations = build_catalogue(records)
-        resolution = resolve_in_force(versions, relations, by_instrument.keys(), as_of)
+        resolution = resolve_records(records, as_of, by_instrument.keys())
     out: list[InstrumentOut] = []
     for inst in await store.list_instruments():
         rows = by_instrument.get(inst.id, [])

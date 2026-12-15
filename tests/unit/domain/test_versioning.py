@@ -222,3 +222,32 @@ def test_result_is_deterministic_regardless_of_input_order() -> None:
     assert _resolve("2026-01-01", list(reversed(CATALOGUE)), list(reversed(RELATIONS))) == _resolve(
         "2026-01-01"
     )
+
+
+# ── unreadable versions (M2 review RAG S1, fixed in M3) ──
+
+
+def _resolve_unreadable(as_of: str, unreadable: dict[str, str]):  # type: ignore[no-untyped-def]
+    return resolve_in_force(CATALOGUE, RELATIONS, ALL, D(as_of), unreadable)
+
+
+def test_an_unreadable_version_goes_to_review_not_in_force() -> None:
+    r = _resolve_unreadable("2025-08-01", {"kyc@2": "no provisions were found"})
+    assert "kyc@2" not in r.version_ids()
+    (item,) = [i for i in r.needs_review if i.version_id == "kyc@2"]
+    assert item.reason is ReviewReason.UNREADABLE and "no provisions" in item.detail
+
+
+def test_an_unreadable_successor_still_ends_the_version_it_supersedes() -> None:
+    # The old text stopped applying whether or not we can read the new one.
+    r = _resolve_unreadable("2025-08-01", {"kyc@2": "ingestion state is failed_terminal"})
+    assert "kyc@1" not in r.version_ids()
+    assert any(e.version_id == "kyc@1" for e in r.excluded)
+
+
+def test_an_amendment_from_an_unreadable_version_is_uncertain() -> None:
+    r = _resolve_unreadable("2026-06-01", {"notice@1": "no provisions were found"})
+    (kyc,) = [x for x in r.in_force if x.instrument_id == "kyc"]
+    assert kyc.amendments == ()
+    (unsure,) = kyc.uncertain_amendments
+    assert unsure.target_paths == ("s.6 > 6.2",) and "unreadable" in unsure.reason

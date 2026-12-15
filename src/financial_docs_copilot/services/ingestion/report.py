@@ -17,10 +17,9 @@ from financial_docs_copilot.domain.corpus import (
     LOW_QUALITY_PAGE,
     SyncReport,
     TextSource,
-    build_catalogue,
     current_versions,
 )
-from financial_docs_copilot.domain.versioning import resolve_in_force
+from financial_docs_copilot.domain.versioning import resolve_records
 from financial_docs_copilot.ports.corpus_store import CorpusStore
 
 
@@ -51,8 +50,7 @@ class ReportRow:
 async def build_report(store: CorpusStore, sync: SyncReport, as_of: date) -> list[ReportRow]:
     records = current_versions(await store.list_versions())
     by_key = {r.manifest_key: r for r in records}
-    versions, relations = build_catalogue(records)
-    resolution = resolve_in_force(versions, relations, {r.instrument_id for r in records}, as_of)
+    resolution = resolve_records(records, as_of)
     status: dict[str, str] = {v.version_id: "in_force" for v in resolution.in_force}
     status |= {i.version_id: f"needs_review:{i.reason.value}" for i in resolution.needs_review}
     status |= {e.version_id: f"excluded:{e.reason.value}" for e in resolution.excluded}
@@ -120,7 +118,7 @@ def render_markdown(
         f"- Generated: {generated_on.isoformat()} by `scripts/corpus_report.py`",
         f"- Manifest sha256: `{manifest_sha256[:16]}…`; pipeline `{pipeline_version}`; "
         f"OCR engine: {ocr or 'none installed'}",
-        f"- In-force status as of {as_of.isoformat()} (`resolve_in_force`)",
+        f"- In-force status as of {as_of.isoformat()} (`resolve_records`)",
         f"- Versions with at least one provision: **{len(ingested)}** of {len(rows)}",
         "",
         "Counts only, measured from the stored rows. Flagged characters are text outside every "
