@@ -126,7 +126,16 @@ def _git_commit() -> str:
             check=True,
         ).stdout.strip()
         dirty = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],  # noqa: S607
+            [  # noqa: S607 - the eval's own outputs don't change what is measured
+                "git",
+                "status",
+                "--porcelain",
+                "--untracked-files=no",
+                "--",
+                ".",
+                ":!evals/reports",
+                ":!evals/baselines",
+            ],
             cwd=ROOT,
             capture_output=True,
             text=True,
