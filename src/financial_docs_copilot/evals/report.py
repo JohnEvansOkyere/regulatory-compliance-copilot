@@ -70,7 +70,10 @@ def render_markdown(report: dict[str, Any]) -> str:
         "source text, before any tuning), and the dataset is small, hence wide intervals. "
         "Scores rank results; none is a confidence (INV-09). Questions without gold provisions "
         "(no-answer and out-of-force questions) aren't scored here; whether the system abstains "
-        "is measured at answer level from M4. They still count in the hard gates. " + TARGET_NOTE
+        "is measured at answer level from M4. They still count in the hard gates. "
+        "Real-corpus gold paths come from the parsed provision tree (hand-checked against the "
+        "text, but the tree itself has no hand-labelled accuracy measure yet). An interval "
+        "like [1.00, 1.00] is the bootstrap's limit at the ceiling, not certainty. " + TARGET_NOTE
     )
     if report["profile"] == "mock":
         add(
@@ -90,6 +93,11 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"| Cross-tenant items returned (hard) | "
         f"{'pass' if gates['cross_tenant'] == 0 else '**FAIL**'} | "
         f"{gates['cross_tenant']} (no tenant units are indexed before M6) |"
+    )
+    add(
+        f"| Wrong version on date questions (hard, hand-labelled) | "
+        f"{'pass' if gates.get('wrong_version', 0) == 0 else '**FAIL**'} | "
+        f"{gates.get('wrong_version', 0)} hits from another version of a gold instrument |"
     )
     reg = gates["regression"]
     reg_value = (
@@ -134,8 +142,15 @@ def render_markdown(report: dict[str, Any]) -> str:
 
     add("\n## Ablation (unit strategy x retriever x rerank x expansion)\n")
     add(
-        "Choose configurations on **dev**; test is shown so the final choice can be checked "
-        "once, never to tune (EVALUATION_PLAN)."
+        "Dev split only: configurations are compared on dev, and test is scored for the "
+        "primary configuration only, so it stays unseen for the alternatives (EVALUATION_PLAN: "
+        "never tune on test)."
+    )
+    add(
+        "\n**Caveat on `fixed` windows:** a window spans several provisions and gets credit for "
+        "each one it touches, so it finds gold more easily while returning less precise "
+        "evidence (its provenance names one provision; its text spans neighbours). Compare it "
+        "with that in mind; the app's default configuration doesn't use it."
     )
     for corpus, splits in report["results"].items():
         for split, variants in splits.items():

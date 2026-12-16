@@ -143,7 +143,7 @@ async def test_at2_nothing_out_of_force_in_any_configuration(
                 assert item.evidence.text in served.text
             checked += 1
         for hit in result.hits:  # a FIXED window must not overlap anything out of force
-            (unit,) = await index.units([hit.unit_id or ""])
+            (unit,) = await index.units([hit.unit_id or ""], "tenant-a")
             for pid in unit.provision_ids:
                 assert await reader.provision(pid, D(as_of)) is not None, (config, as_of, pid)
     assert checked > 1000

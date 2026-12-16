@@ -104,6 +104,7 @@ async def test_at3_tenant_a_never_sees_tenant_b_units(
         refs = {u.id for u in await index.by_reference(["s.1"], scope)}
         assert own.id in lexical and own.id in dense and own.id in refs
         assert other.id not in lexical | dense | refs
+        assert {u.id for u in await index.units([a.id, b.id], tenant)} == {own.id}
 
 
 async def test_tenant_unit_without_tenant_id_is_rejected_by_the_database(

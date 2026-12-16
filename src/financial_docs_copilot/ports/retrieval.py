@@ -91,8 +91,9 @@ class RetrievalIndex(Protocol):
         """Best `k` in-scope units by vector similarity, best first."""
         ...
 
-    async def units(self, unit_ids: Sequence[str]) -> Sequence[RetrievalUnit]:
-        """Units by ID (any order; unknown IDs skipped). Callers have already scoped them."""
+    async def units(self, unit_ids: Sequence[str], tenant_id: str) -> Sequence[RetrievalUnit]:
+        """Units by ID (any order). Only units the tenant may see come back: public units and
+        the tenant's own, filtered in the query (INV-13); other and unknown IDs are skipped."""
         ...
 
     async def by_reference(

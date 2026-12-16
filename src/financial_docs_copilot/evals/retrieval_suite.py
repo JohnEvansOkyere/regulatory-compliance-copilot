@@ -3,8 +3,12 @@
 Hard gates (EVALUATION_PLAN "Gates"; exit code non-zero when broken):
 * **Out of force = 0 (M3-AT2).** Every hit and context item, in every configuration, must be
   served as itself by the agent tools' reader (`KnowledgeCorpusReader.provision`) on the
-  question's date: a check independent of the retrieval code. For fixed windows every provision
-  a window touches must be in force.
+  question's date. This is independent of the index and its in-query filtering, but it shares
+  the version-resolution rules with search, so it can't catch a bug in those rules. For fixed
+  windows every provision a window touches must be in force.
+* **Wrong version on date questions = 0.** For `version_as_of` questions, no hit may come from
+  another version of a gold reference's instrument. The expected versions are the hand-written
+  gold labels, so this one is independent of the resolution code.
 * **Cross-tenant leakage = 0.** No item from another tenant's units. M3 indexes only public
   units, so this is 0 by construction until M6 adds policy units; it's checked anyway.
 
@@ -31,7 +35,6 @@ from financial_docs_copilot.domain.retrieval import (
     RetrievalRequest,
     RetrieverKind,
     UnitStrategy,
-    Visibility,
 )
 from financial_docs_copilot.evals import metrics as m
 from financial_docs_copilot.evals.corpora import EvalCorpus
@@ -114,6 +117,7 @@ class VariantResult:
     questions: list[QuestionResult] = field(default_factory=list)
     out_of_force: int = 0
     cross_tenant: int = 0
+    wrong_version: int = 0
     items_checked: int = 0
 
 
@@ -176,11 +180,16 @@ async def run_corpus(
                 )
             )
             wall_ms = (time.perf_counter() - started) * 1000
-            missing = [h.unit_id for h in result.hits if h.unit_id and h.unit_id not in unit_keys]
-            for unit in await index.units(missing):
-                unit_keys[unit.id] = tuple(corpus.provision_key(p) for p in unit.provision_ids)
-                if unit.visibility is Visibility.TENANT and unit.tenant_id != ex.tenant_id:
+            # Cross-tenant gate, on every hit of every question: a returned unit the asking
+            # tenant may not see (the by-ID read filters by tenant in the query) is a leak.
+            hit_ids = [h.unit_id for h in result.hits if h.unit_id]
+            visible = {u.id: u for u in await index.units(hit_ids, ex.tenant_id)}
+            for uid in hit_ids:
+                unit = visible.get(uid)
+                if unit is None or unit.tenant_id not in (None, ex.tenant_id):
                     vr.cross_tenant += 1
+                elif uid not in unit_keys:
+                    unit_keys[uid] = tuple(corpus.provision_key(p) for p in unit.provision_ids)
             # AT2: independent in-force check of everything returned
             for item in (*result.hits, *result.context):
                 p = item.evidence.provenance
@@ -196,11 +205,18 @@ async def run_corpus(
                 ):
                     vr.out_of_force += 1
             if variant.strategy is UnitStrategy.FIXED:
-                for unit in await index.units([h.unit_id for h in result.hits if h.unit_id]):
+                for unit in visible.values():
                     for pid in unit.provision_ids:
                         if await checker.served(pid, as_of) is None:
                             vr.out_of_force += 1
             golds = ex.gold_provisions
+            if ex.category == "version_as_of" and golds:
+                gold_versions = {g.partition("#")[0] for g in golds}
+                gold_instruments = {v.partition("@")[0] for v in gold_versions}
+                for h in result.hits:
+                    key = corpus.keys[h.evidence.provenance.version_id]
+                    if key.partition("@")[0] in gold_instruments and key not in gold_versions:
+                        vr.wrong_version += 1
             ranked = [
                 m.relevant_golds(unit_keys.get(h.unit_id or "", ()), golds) for h in result.hits
             ]
@@ -299,7 +315,10 @@ def compare_to_baseline(
     drops: list[RegressionFinding] = []
     for corpus, splits in baseline["results"].items():
         if corpus not in current["results"]:
-            notes.append(f"{corpus}: in the baseline but not run now (skipped)")
+            notes.append(
+                f"WARNING {corpus}: in the baseline but not run now (skipped); the regression "
+                "gate covers only the corpora that ran"
+            )
             continue
         if (
             baseline["corpora"][corpus]["manifest_sha256"]

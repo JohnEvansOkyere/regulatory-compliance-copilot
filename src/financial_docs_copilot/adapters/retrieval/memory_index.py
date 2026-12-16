@@ -125,11 +125,12 @@ class InMemoryRetrievalIndex:
         scored.sort(key=lambda s: (-s.score, s.unit_id))
         return scored[:k]
 
-    async def units(self, unit_ids: Sequence[str]) -> Sequence[RetrievalUnit]:
+    async def units(self, unit_ids: Sequence[str], tenant_id: str) -> Sequence[RetrievalUnit]:
         out: list[RetrievalUnit] = []
         for uid in unit_ids:
             for col in self._collections.values():
-                if uid in col.units:
+                unit = col.units.get(uid)
+                if unit is not None and unit.tenant_id in (None, tenant_id):
                     out.append(col.units[uid])
                     break
         return out

@@ -49,6 +49,18 @@ U = retrieval_units.c
 V = retrieval_unit_vectors.c
 
 
+def visible_to(tenant_id: str) -> ColumnElement[bool]:
+    """Public units, or the caller's own tenant units (INV-13): the by-ID read's filter."""
+    return or_(
+        and_(U.visibility == Visibility.PUBLIC.value, U.tenant_id.is_(None)),
+        and_(U.visibility == Visibility.TENANT.value, U.tenant_id == tenant_id),
+    )
+
+
+def units_statement(unit_ids: Sequence[str], tenant_id: str) -> Select[Any]:
+    return select(retrieval_units).where(U.id.in_(list(unit_ids)), visible_to(tenant_id))
+
+
 def scope_predicate(scope: SearchScope) -> ColumnElement[bool]:
     """The in-query scope filter: strategy, no excluded provision, and either a public unit of
     an in-force version or one of the caller's own tenant units of an allowed version."""
@@ -252,13 +264,11 @@ class SqlRetrievalIndex:
             rows = (await conn.execute(dense_statement(vector, embedding_model, scope, k))).all()
         return [ScoredUnit(r.id, float(r.score)) for r in rows]
 
-    async def units(self, unit_ids: Sequence[str]) -> Sequence[RetrievalUnit]:
+    async def units(self, unit_ids: Sequence[str], tenant_id: str) -> Sequence[RetrievalUnit]:
         if not unit_ids:
             return []
         async with self._engine.connect() as conn:
-            rows = (
-                await conn.execute(select(retrieval_units).where(U.id.in_(list(unit_ids))))
-            ).all()
+            rows = (await conn.execute(units_statement(unit_ids, tenant_id))).all()
         return [_unit(r) for r in rows]
 
     async def by_reference(

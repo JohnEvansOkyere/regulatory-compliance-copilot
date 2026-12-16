@@ -226,14 +226,14 @@ async def run(args: argparse.Namespace) -> int:
                 examples,
                 variants,
                 top_k=int(config["top_k"]),
-                default_as_of=today,
+                default_as_of=config["default_as_of"],
                 has_embeddings=True,
                 has_reranker=True,
             )
 
     summaries: dict[str, dict[str, dict[str, Any]]] = {}
     categories: dict[str, dict[str, dict[str, tuple[int, float | None]]]] = {}
-    out_of_force = cross_tenant = checked = 0
+    out_of_force = cross_tenant = checked = wrong_version = 0
     skipped_variants: dict[str, str] = {}
     for corpus, cr in results.items():
         summaries[corpus] = defaultdict(dict)
@@ -241,8 +241,13 @@ async def run(args: argparse.Namespace) -> int:
         for key, vr in cr.variants.items():
             out_of_force += vr.out_of_force
             cross_tenant += vr.cross_tenant
+            wrong_version += vr.wrong_version
             checked += vr.items_checked
             for split, questions in sorted(by_split(vr).items()):
+                # Test is scored for the frozen primary only: alternatives are compared on dev,
+                # so test stays unseen for them (never tune on test).
+                if split == "test" and key != primary.key:
+                    continue
                 s = summarise(
                     questions,
                     resamples=boot["resamples"],
@@ -311,7 +316,7 @@ async def run(args: argparse.Namespace) -> int:
 
     baseline_path = ROOT / "evals" / "baselines" / f"retrieval.{args.profile}.json"
     regression = config["regression"]
-    hard_pass = out_of_force == 0 and cross_tenant == 0
+    hard_pass = out_of_force == 0 and cross_tenant == 0 and wrong_version == 0
     drops: list[RegressionFinding] = []
     notes: list[str] = []
     compared_to = None
@@ -335,6 +340,7 @@ async def run(args: argparse.Namespace) -> int:
         "out_of_force": out_of_force,
         "items_checked": checked,
         "cross_tenant": cross_tenant,
+        "wrong_version": wrong_version,
         "hard_pass": hard_pass,
         "regression": {
             "compared_to": compared_to,
@@ -372,7 +378,8 @@ async def run(args: argparse.Namespace) -> int:
     print(f"[eval] report: {stem.with_suffix('.md')}", flush=True)
     print(
         f"[eval] hard gates: out-of-force {out_of_force} of {checked} items, "
-        f"cross-tenant {cross_tenant} → {'pass' if hard_pass else 'FAIL'}",
+        f"cross-tenant {cross_tenant}, wrong version {wrong_version} "
+        f"→ {'pass' if hard_pass else 'FAIL'}",
         flush=True,
     )
     print(

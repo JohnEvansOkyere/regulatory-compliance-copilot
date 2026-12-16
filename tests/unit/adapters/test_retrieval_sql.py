@@ -14,6 +14,7 @@ from financial_docs_copilot.adapters.persistence.retrieval_index import (
     lexical_statement,
     reference_statement,
     tsquery_text,
+    units_statement,
 )
 from financial_docs_copilot.domain.retrieval import UnitStrategy
 from financial_docs_copilot.ports.retrieval import SearchScope
@@ -68,6 +69,17 @@ def test_tenant_units_need_the_callers_tenant_even_when_versions_match() -> None
         r"visibility = 'tenant' AND retrieval_units\.tenant_id = 'tenant-a' AND "
         r"retrieval_units\.version_id IN \('pol-v1'\)",
         sql,
+    )
+
+
+def test_by_id_read_filters_tenant_in_sql() -> None:
+    """Security review M3: the by-ID read carries the tenant filter in its WHERE (INV-13)."""
+    sql = _sql(units_statement(["u1", "u2"], "tenant-a"))
+    where = sql[sql.index(" WHERE ") :]
+    assert "retrieval_units.id IN ('u1', 'u2')" in where
+    assert "retrieval_units.visibility = 'public' AND retrieval_units.tenant_id IS NULL" in where
+    assert (
+        "retrieval_units.visibility = 'tenant' AND retrieval_units.tenant_id = 'tenant-a'" in where
     )
 
 

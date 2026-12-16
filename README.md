@@ -48,8 +48,7 @@ flowchart TB
 ## Results
 Measured results are published only once a committed report exists in [`evals/reports/`](evals/reports/) (consolidated in `docs/BENCHMARK.md` at M10).
 
-- **Retrieval (M3):** [published ablation report](evals/reports/2026-12-16_retrieval_local.md) (local models on Postgres; 36 configurations, `reg_qa.v1`, bootstrap intervals, failure cases). Read its caveats: same-author gold labels, small sample, and an unverified real-corpus manifest treated as verified for measurement only. CI runs the offline [mock-profile report](evals/reports/2026-12-16_retrieval_mock.md) as a regression gate.
-There are none yet, by design.
+- **Retrieval (M3):** [published ablation report](evals/reports/2026-12-16_retrieval_local.md) (local models on Postgres; 36 configurations, `reg_qa.v1`, bootstrap intervals, failure cases). Read its caveats: same-author gold labels, small sample, and an unverified real-corpus manifest treated as verified for measurement only. The CI `eval` job runs the offline [mock profile](evals/reports/2026-12-16_retrieval_mock.md) (synthetic corpus only) as a gate.
 
 ## Status
 See [docs/PROGRESS.md](docs/PROGRESS.md) and the [milestone plan](docs/milestones/README.md) (M0 → M10).

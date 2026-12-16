@@ -240,7 +240,7 @@ class RetrievalService:
         if config.rerank and reranker is not None:  # a missing reranker fails in _check
             t = _Timer.start()
             head = fused[: config.rerank_top_n]
-            units = {u.id: u for u in await self._index.units(head)}
+            units = {u.id: u for u in await self._index.units(head, request.tenant_id)}
             head = [uid for uid in head if uid in units]
             scores = await reranker.score(request.query, [units[uid].index_text for uid in head])
             order = sorted(range(len(head)), key=lambda i: (-scores[i], i))
@@ -262,7 +262,12 @@ class RetrievalService:
                 ordered.append(uid)
         top_ids = ordered[: config.top_k]
         by_id = {u.id: u for u in forced}
-        by_id |= {u.id: u for u in await self._index.units([i for i in top_ids if i not in by_id])}
+        by_id |= {
+            u.id: u
+            for u in await self._index.units(
+                [i for i in top_ids if i not in by_id], request.tenant_id
+            )
+        }
         top = [by_id[uid] for uid in top_ids if uid in by_id]
 
         # 7-8. evidence, breadcrumbs and context expansion

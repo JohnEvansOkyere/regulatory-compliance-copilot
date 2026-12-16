@@ -19,8 +19,8 @@ build/
 *.key
 
 # Runtime artefacts (uploaded originals, derived files, local DB dumps)
-var/
-storage/
+/var/
+/storage/
 *.sqlite3
 
 # Generated synthetic data is reproducible from scripts; commit only small curated fixtures

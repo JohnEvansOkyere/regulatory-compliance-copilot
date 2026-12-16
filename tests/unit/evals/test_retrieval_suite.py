@@ -4,6 +4,9 @@ the regression comparison (M3-AT7), the report, and the gh_public evaluation ass
 from __future__ import annotations
 
 import copy
+import re
+import shutil
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any, cast
@@ -15,9 +18,15 @@ from financial_docs_copilot.adapters.retrieval.hash_embeddings import HashEmbedd
 from financial_docs_copilot.adapters.retrieval.memory_index import InMemoryRetrievalIndex
 from financial_docs_copilot.adapters.retrieval.overlap_reranker import OverlapReranker
 from financial_docs_copilot.core.ids import SequentialIdGenerator
-from financial_docs_copilot.domain.retrieval import RetrievalRequest, RetrievalResult
+from financial_docs_copilot.domain.retrieval import (
+    RetrievalRequest,
+    RetrievalResult,
+    RetrievalUnit,
+    Visibility,
+)
 from financial_docs_copilot.evals.corpora import (
     ASSUMED_COMMENCEMENT,
+    CorpusBuildError,
     EvalCorpus,
     assume_verified,
     build_corpus,
@@ -31,6 +40,7 @@ from financial_docs_copilot.evals.retrieval_suite import (
     run_corpus,
     summarise,
 )
+from financial_docs_copilot.ports.retrieval import RetrievalIndex
 from financial_docs_copilot.services.retrieval.expansion import load_glossary
 from financial_docs_copilot.services.retrieval.pipeline import RetrievalService
 
@@ -137,6 +147,39 @@ async def test_the_at2_gate_catches_an_out_of_force_hit(corpus: EvalCorpus) -> N
     assert result.variants[PRIMARY.key].out_of_force > 0
 
 
+class _LeakyIndex:
+    """Hands back every unit as tenant-b's: what a missing tenant filter would look like."""
+
+    def __init__(self, inner: InMemoryRetrievalIndex) -> None:
+        self._inner = inner
+
+    async def units(self, unit_ids: Sequence[str], tenant_id: str) -> list[RetrievalUnit]:
+        return [
+            u.model_copy(update={"visibility": Visibility.TENANT, "tenant_id": "tenant-b"})
+            for u in await self._inner.units(unit_ids, tenant_id)
+        ]
+
+
+async def test_the_cross_tenant_gate_counts_every_leaked_hit(corpus: EvalCorpus) -> None:
+    """Security review M3: checked on every hit of every question, not once per unit."""
+    index = InMemoryRetrievalIndex()
+    service = _service(corpus, index)
+    question = next(e for e in _examples() if e.gold_provisions)
+    result = await run_corpus(
+        corpus,
+        service,
+        cast(RetrievalIndex, _LeakyIndex(index)),
+        [question, question],
+        [PRIMARY],
+        top_k=10,
+        default_as_of=date(2026, 3, 1),
+        has_embeddings=True,
+        has_reranker=True,
+    )
+    vr = result.variants[PRIMARY.key]
+    assert vr.cross_tenant == 2 * 10  # both questions, every hit
+
+
 async def test_profiles_without_models_skip_those_configurations(corpus: EvalCorpus) -> None:
     index = InMemoryRetrievalIndex()
     result = await run_corpus(
@@ -180,7 +223,7 @@ def test_regression_gate_refuses_another_dataset_version_and_notes_gaps() -> Non
     current = copy.deepcopy(_report(0.8))
     current["results"] = {}
     _, notes = compare_to_baseline(current, _report(0.8), metrics=["recall@5"], max_drop=0.03)
-    assert notes == ["syn: in the baseline but not run now (skipped)"]
+    assert notes[0].startswith("WARNING syn: in the baseline but not run now")
 
 
 async def test_report_renders_gates_primary_and_failures(corpus: EvalCorpus) -> None:
@@ -268,3 +311,41 @@ def test_gh_public_assumption_keeps_drafts_and_stated_dates() -> None:
     versions = yaml.safe_load(assume_verified(text))["instruments"][0]["versions"]
     assert [v["verified"] for v in versions] == [True, True, True]
     assert [v["effective_from"] for v in versions] == [ASSUMED_COMMENCEMENT, None, date(2020, 5, 1)]
+
+
+async def test_the_wrong_version_gate_uses_the_hand_written_labels(corpus: EvalCorpus) -> None:
+    """Independent of version resolution: a question labelled with KYC 2024 that gets KYC 2025
+    text back is caught, even though that text is in force on the date searched."""
+    index = InMemoryRetrievalIndex()
+    question = next(
+        e
+        for e in _examples()
+        if e.category == "version_as_of" and e.gold_provisions == ("syn-kyc@2024#s.5 > 5.1",)
+    )
+    stale = _WrongDate(_service(corpus, index), date(2025, 9, 1))  # KYC 2025 in force then
+    result = await run_corpus(
+        corpus,
+        cast(RetrievalService, stale),
+        index,
+        [question],
+        [PRIMARY],
+        top_k=10,
+        default_as_of=date(2025, 3, 1),
+        has_embeddings=True,
+        has_reranker=True,
+    )
+    assert result.variants[PRIMARY.key].wrong_version > 0
+
+
+async def test_a_corpus_that_fails_to_ingest_stops_the_run(tmp_path: Path) -> None:
+    """rag-eval review M3: a broken corpus must not be scored as zeros."""
+    src = ROOT / "tests" / "fixtures" / "synthetic_regulator"
+    dst = tmp_path / "tests" / "fixtures" / "synthetic_regulator"
+    shutil.copytree(src, dst)
+    manifest = dst / "manifest.yaml"
+    text = manifest.read_text("utf-8")
+    first = re.search(r"sha256: ([0-9a-f]{64})", text)
+    assert first is not None
+    manifest.write_text(text.replace(first.group(1), "f" * 64, 1), "utf-8")
+    with pytest.raises(CorpusBuildError, match="hash_mismatch"):
+        await build_corpus("synthetic_regulator", tmp_path)

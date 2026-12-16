@@ -29,7 +29,7 @@ from financial_docs_copilot.adapters.memory.corpus_store import InMemoryCorpusSt
 from financial_docs_copilot.adapters.storage.local_blob import LocalBlobStorage
 from financial_docs_copilot.bootstrap import build_parsers
 from financial_docs_copilot.core.clock import SystemClock
-from financial_docs_copilot.domain.corpus import current_versions
+from financial_docs_copilot.domain.corpus import SyncOutcome, current_versions
 from financial_docs_copilot.services.ingestion.manifest import parse_manifest
 from financial_docs_copilot.services.ingestion.sync import CorpusSync
 
@@ -61,6 +61,16 @@ class EvalCorpus:
     def provision_key(self, provision_id: str) -> str:
         """`INSTRUMENT@version#path`, the form gold references use."""
         return f"{self.keys[self.version_of[provision_id]]}#{self.paths[provision_id]}"
+
+
+FAILED_OUTCOMES = frozenset(
+    {SyncOutcome.MISSING_FILE, SyncOutcome.HASH_MISMATCH, SyncOutcome.PARSE_FAILED}
+)
+
+
+class CorpusBuildError(RuntimeError):
+    """A corpus didn't ingest cleanly. Scoring it would publish zeros as if they were results
+    (rag-eval review M3), so the run stops instead."""
 
 
 @dataclass(frozen=True)
@@ -106,7 +116,7 @@ async def build_corpus(name: str, root: Path) -> EvalCorpus | Skipped:
         sync = CorpusSync(
             store, LocalBlobStorage(Path(blobs)), build_parsers(), SystemClock(), root
         )
-        await sync.run(parse_manifest(text), sha)
+        report = await sync.run(parse_manifest(text), sha)
     corpus = EvalCorpus(
         name=name, store=store, manifest_sha256=sha, pipeline_versions=(), assumption=assumption
     )
@@ -120,4 +130,13 @@ async def build_corpus(name: str, root: Path) -> EvalCorpus | Skipped:
             corpus.paths[p.id] = p.path
             corpus.version_of[p.id] = record.id
     corpus.pipeline_versions = tuple(sorted(pipelines))
+    failed = [
+        f"{i.manifest_key}: {i.outcome.value}" for i in report.items if i.outcome in FAILED_OUTCOMES
+    ]
+    with_provisions = set(corpus.version_of.values())
+    empty = [r.manifest_key for r in versions if r.sha256 and r.id not in with_provisions]
+    if failed or empty:
+        details = failed + [f"{k}: no provisions" for k in empty]
+        msg = f"{name} did not ingest cleanly: " + "; ".join(details)
+        raise CorpusBuildError(msg)
     return corpus

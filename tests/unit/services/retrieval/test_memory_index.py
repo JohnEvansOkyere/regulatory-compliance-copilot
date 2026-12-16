@@ -84,6 +84,8 @@ async def test_tenant_units_are_visible_only_to_their_tenant() -> None:
     assert found == {"pub", "a"}
     refs = {u.id for u in await idx.by_reference(["s.1"], sc("t-b"))}
     assert refs == {"pub", "b"}
+    # The by-ID read filters by tenant too (INV-13): never another tenant's unit.
+    assert {u.id for u in await idx.units(["pub", "a", "b", "nope"], "t-a")} == {"pub", "a"}
     # Without the tenant's policy versions in scope, tenant units aren't returned at all.
     assert {s.unit_id for s in await idx.lexical("customer records", scope({"v1"}), 10)} == {"pub"}
 

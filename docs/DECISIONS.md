@@ -209,6 +209,19 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
   - **CI eval job enabled in M3** (the spec asks for it; the old `ci.yml` comment said M5), mock profile, synthetic corpus only; the report is uploaded as a build artifact.
 - **Consequences:** the published run takes about 25 minutes on CPU (real-corpus OCR + embedding, 36 configurations). Metrics reproduced exactly across two runs. Dataset edits require regenerating both baselines in the same change.
 
+## ADR-021 — M3 close: independent review fixes
+- **Date:** 2026-12-16 · **Status:** accepted
+- **Context:** the security and RAG-eval reviewers (given only the diff and the spec) found 1 blocker and 9 should-fix items across both reviews (one, the cross-tenant gate caching, found by both).
+- **Decision (fixed, with tests):**
+  - **Blocker: source files ignored by Git.** The unanchored `storage/` pattern in `.gitignore` also matched `src/financial_docs_copilot/adapters/storage/`, so `local_blob.py` was never committed (since M2) and a clean checkout couldn't import it; CI has been red since M2 slice 2b. Patterns anchored (`/storage/`, `/var/`); the adapter is committed. Verified on a copy of exactly the files Git ships: 652 tests pass and `make eval` runs.
+  - **By-ID unit reads filter by tenant in the query** (`RetrievalIndex.units(ids, tenant_id)`; SQL `visible_to`, compiled-SQL and Postgres tests). Before, the read relied on callers having scoped the IDs (INV-13).
+  - **Cross-tenant eval gate checks every hit of every question** (it was once per unit), counting any returned unit the asking tenant may not see; a test injects a leak and expects every hit counted.
+  - **New hand-labelled hard gate: wrong version on date questions = 0.** The out-of-force gate shares version resolution with search, so it can't catch a bug there; this one compares hits against the gold labels' versions. Its docstring and the report now say what each gate proves.
+  - **A corpus that fails to ingest stops the run** (`CorpusBuildError`: failed sync outcomes or a version with a file but no provisions), instead of being scored as zeros that a baseline could absorb.
+  - **Test split scored for the primary configuration only**; alternatives are compared on dev. The fixed-window caveat, the parser-derived real-corpus gold paths and the bootstrap-at-ceiling caveat are printed in the report; regression notes about skipped corpora are warnings. `default_as_of` is pinned in the config.
+  - Real-corpus gold references are checked against the built corpus (`make test-realcorpus`).
+- **Consequences:** the 2026-12-16 reports in commit f0ea67b were generated from an uncommitted tree and showed test numbers for every configuration. They are regenerated from a clean commit. Those test numbers remain visible in history, so the "check once on test" step for a changed default is already compromised: a config change should be validated on new held-out questions or acknowledged as such.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|
