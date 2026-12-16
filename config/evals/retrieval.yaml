@@ -1,0 +1,20 @@
+# Retrieval ablation (M3; docs/EVALUATION_PLAN.md, docs/RAG_DESIGN.md §6).
+# `make eval` runs every combination of the grid on each corpus and split, then applies the gates.
+# Changing this file changes what the baseline measures: regenerate the baseline in the same change.
+suite: retrieval
+dataset: reg_qa.v1
+splits: [dev, test]          # never tune on test
+corpora: [synthetic_regulator, gh_public]
+top_k: 10
+# Chosen in slices 1–2, before the dataset existed (it is the app's default with both models configured).
+primary: {strategy: provision_header, retriever: hybrid, rerank: true, expansion: glossary}
+grid:
+  strategy: [fixed, provision, provision_header]
+  retriever: [lexical, dense, hybrid]
+  rerank: [false, true]
+  expansion: [none, glossary]
+bootstrap: {resamples: 1000, seed: 20261215, confidence: 0.95}
+regression:
+  max_drop: 0.03             # absolute; a larger drop needs an ADR (EVALUATION_PLAN "Gates")
+  metrics: [recall@5, mrr, ndcg@10]
+failure_cases: 5

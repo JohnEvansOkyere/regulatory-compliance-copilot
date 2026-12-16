@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 APP := financial_docs_copilot.main:app
 
-.PHONY: help setup setup-embeddings fmt lint typecheck test test-integration test-realcorpus corpus-report check run ui up down migrate eval graph clean
+.PHONY: help setup setup-embeddings fmt lint typecheck test test-integration test-realcorpus corpus-report check run ui up down migrate eval eval-local graph clean
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -57,10 +57,11 @@ migrate: ## Apply database migrations (Alembic) to DATABASE_URL
 down: ## Stop local services (data volume kept)
 	docker compose down
 
-eval: ## Run evaluation suite and write a report to evals/reports/
-	@if uv run python -c "import financial_docs_copilot.evals" 2>/dev/null; then \
-		uv run python -m financial_docs_copilot.evals; \
-	else echo "Eval harness not implemented yet (arrives in milestone M3)."; fi
+eval: ## Retrieval eval, mock models, offline (CI): report in evals/reports/, exit code = gates
+	uv run python -m financial_docs_copilot.evals
+
+eval-local: ## Published retrieval eval: local models on a temporary Postgres database (needs make up)
+	uv run --group embeddings python -m financial_docs_copilot.evals --profile local --index postgres
 
 graph: ## Regenerate docs/generated/graph.md from the compiled agent graph
 	uv run python -m financial_docs_copilot.agents.graph

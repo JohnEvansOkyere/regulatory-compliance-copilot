@@ -47,12 +47,21 @@ jobs:
       # Each test session creates, migrates and drops its own database (tests/integration).
       - run: uv run pytest -m integration
 
-  # From M5 onward: uncomment to gate merges on eval hard gates (docs/EVALUATION_PLAN.md).
-  # eval:
-  #   runs-on: ubuntu-latest
-  #   needs: check
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: astral-sh/setup-uv@v6
-  #     - run: uv sync --locked
-  #     - run: make eval
+  # Retrieval eval gates (M3; docs/EVALUATION_PLAN.md): out-of-force = 0, cross-tenant = 0, and no
+  # drop > 3 points against evals/baselines/retrieval.mock.json. Mock models, synthetic corpus only
+  # (the real corpus originals are git-ignored, so that corpus is reported as skipped).
+  eval:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: make eval
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retrieval-eval-report
+          path: evals/reports/*_retrieval_mock.*
