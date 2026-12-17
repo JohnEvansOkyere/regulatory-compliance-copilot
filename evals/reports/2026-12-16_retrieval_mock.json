@@ -3,10 +3,10 @@
   "generated_on": "2026-12-16",
   "profile": "mock",
   "index": "memory",
-  "git_commit": "d29b612 (uncommitted changes)",
+  "git_commit": "9eb3f9b",
   "config": {
     "path": "config/evals/retrieval.yaml",
-    "sha256": "e84d46dbcb137f6e3d8c41fed839aeb747920c0463f851f4b6df24224646aa73",
+    "sha256": "9cd0600c5ee5bc1ca8c968847fad7a07d704e25304d1107b738656f20676695e",
     "top_k": 10,
     "primary_key": "provision_header/hybrid/rerank/glossary",
     "bootstrap": {
@@ -109,7 +109,7 @@
             ]
           },
           "latency_ms": {
-            "p50": 0.9,
+            "p50": 0.8,
             "p95": 1.3
           }
         },
@@ -151,8 +151,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 0.9,
-            "p95": 1.6
+            "p50": 0.8,
+            "p95": 1.5
           }
         },
         "fixed/lexical/rerank/none": {
@@ -194,7 +194,7 @@
           },
           "latency_ms": {
             "p50": 0.9,
-            "p95": 1.2
+            "p95": 1.1
           }
         },
         "fixed/lexical/rerank/glossary": {
@@ -235,7 +235,7 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.1,
+            "p50": 1.0,
             "p95": 1.3
           }
         },
@@ -277,8 +277,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.0,
-            "p95": 1.2
+            "p50": 0.9,
+            "p95": 1.1
           }
         },
         "fixed/dense/no-rerank/glossary": {
@@ -319,8 +319,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.0,
-            "p95": 1.3
+            "p50": 1.1,
+            "p95": 1.2
           }
         },
         "fixed/dense/rerank/none": {
@@ -362,7 +362,7 @@
           },
           "latency_ms": {
             "p50": 1.2,
-            "p95": 1.4
+            "p95": 1.5
           }
         },
         "fixed/dense/rerank/glossary": {
@@ -403,7 +403,7 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.4,
+            "p50": 1.3,
             "p95": 1.6
           }
         },
@@ -488,7 +488,7 @@
           },
           "latency_ms": {
             "p50": 1.2,
-            "p95": 1.4
+            "p95": 1.5
           }
         },
         "fixed/hybrid/rerank/none": {
@@ -529,8 +529,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.3,
-            "p95": 1.5
+            "p50": 1.4,
+            "p95": 1.6
           }
         },
         "fixed/hybrid/rerank/glossary": {
@@ -571,7 +571,7 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.4,
+            "p50": 1.5,
             "p95": 1.7
           }
         },
@@ -655,7 +655,7 @@
             ]
           },
           "latency_ms": {
-            "p50": 0.9,
+            "p50": 0.8,
             "p95": 1.1
           }
         },
@@ -697,8 +697,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 0.9,
-            "p95": 1.3
+            "p50": 0.8,
+            "p95": 1.0
           }
         },
         "provision/lexical/rerank/glossary": {
@@ -739,8 +739,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.1,
-            "p95": 1.5
+            "p50": 1.0,
+            "p95": 1.2
           }
         },
         "provision/dense/no-rerank/none": {
@@ -823,8 +823,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.6,
-            "p95": 3.0
+            "p50": 2.5,
+            "p95": 2.7
           }
         },
         "provision/dense/rerank/none": {
@@ -865,8 +865,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.7,
-            "p95": 2.8
+            "p50": 2.5,
+            "p95": 2.7
           }
         },
         "provision/dense/rerank/glossary": {
@@ -908,7 +908,7 @@
           },
           "latency_ms": {
             "p50": 2.8,
-            "p95": 3.1
+            "p95": 3.2
           }
         },
         "provision/hybrid/no-rerank/none": {
@@ -950,7 +950,7 @@
           },
           "latency_ms": {
             "p50": 2.7,
-            "p95": 3.1
+            "p95": 3.2
           }
         },
         "provision/hybrid/no-rerank/glossary": {
@@ -1033,7 +1033,7 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.8,
+            "p50": 2.7,
             "p95": 3.1
           }
         },
@@ -1075,8 +1075,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.8,
-            "p95": 3.1
+            "p50": 2.9,
+            "p95": 3.3
           }
         },
         "provision_header/lexical/no-rerank/none": {
@@ -1117,7 +1117,7 @@
             ]
           },
           "latency_ms": {
-            "p50": 0.8,
+            "p50": 0.7,
             "p95": 1.0
           }
         },
@@ -1159,8 +1159,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.1,
-            "p95": 1.1
+            "p50": 0.9,
+            "p95": 1.0
           }
         },
         "provision_header/lexical/rerank/none": {
@@ -1201,8 +1201,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.0,
-            "p95": 1.2
+            "p50": 0.9,
+            "p95": 1.1
           }
         },
         "provision_header/lexical/rerank/glossary": {
@@ -1243,8 +1243,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 1.2,
-            "p95": 1.3
+            "p50": 1.1,
+            "p95": 1.2
           }
         },
         "provision_header/dense/no-rerank/none": {
@@ -1285,8 +1285,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.5,
-            "p95": 3.5
+            "p50": 2.3,
+            "p95": 2.8
           }
         },
         "provision_header/dense/no-rerank/glossary": {
@@ -1327,8 +1327,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.6,
-            "p95": 2.8
+            "p50": 2.5,
+            "p95": 2.7
           }
         },
         "provision_header/dense/rerank/none": {
@@ -1369,8 +1369,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.7,
-            "p95": 3.3
+            "p50": 2.6,
+            "p95": 2.8
           }
         },
         "provision_header/dense/rerank/glossary": {
@@ -1411,8 +1411,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.8,
-            "p95": 3.2
+            "p50": 2.6,
+            "p95": 2.9
           }
         },
         "provision_header/hybrid/no-rerank/none": {
@@ -1453,8 +1453,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.7,
-            "p95": 3.2
+            "p50": 2.6,
+            "p95": 2.8
           }
         },
         "provision_header/hybrid/no-rerank/glossary": {
@@ -1495,8 +1495,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 2.9,
-            "p95": 3.2
+            "p50": 2.7,
+            "p95": 3.1
           }
         },
         "provision_header/hybrid/rerank/none": {
@@ -1537,8 +1537,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 3.0,
-            "p95": 3.6
+            "p50": 2.8,
+            "p95": 3.1
           }
         },
         "provision_header/hybrid/rerank/glossary": {
@@ -1579,1482 +1579,12 @@
             ]
           },
           "latency_ms": {
-            "p50": 3.2,
-            "p95": 3.4
+            "p50": 2.9,
+            "p95": 3.1
           }
         }
       },
       "test": {
-        "fixed/lexical/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3077,
-            "recall@3": 0.6538,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.5564,
-            "ndcg@10": 0.631
-          },
-          "ci95": {
-            "recall@1": [
-              0.0769,
-              0.5385
-            ],
-            "recall@3": [
-              0.3846,
-              0.8846
-            ],
-            "recall@5": [
-              0.6144,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.3897,
-              0.7205
-            ],
-            "ndcg@10": [
-              0.5124,
-              0.7499
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.6,
-            "p95": 0.9
-          }
-        },
-        "fixed/lexical/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3846,
-            "recall@3": 0.7308,
-            "recall@5": 0.8846,
-            "recall@10": 1.0,
-            "mrr": 0.6187,
-            "ndcg@10": 0.6788
-          },
-          "ci95": {
-            "recall@1": [
-              0.1538,
-              0.6923
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.6923,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.4484,
-              0.7956
-            ],
-            "ndcg@10": [
-              0.5561,
-              0.807
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.8,
-            "p95": 1.0
-          }
-        },
-        "fixed/lexical/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3077,
-            "recall@3": 0.7308,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.5538,
-            "ndcg@10": 0.6297
-          },
-          "ci95": {
-            "recall@1": [
-              0.0769,
-              0.5385
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.6144,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.3872,
-              0.7179
-            ],
-            "ndcg@10": [
-              0.5153,
-              0.7448
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.9,
-            "p95": 1.2
-          }
-        },
-        "fixed/lexical/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3846,
-            "recall@3": 0.8077,
-            "recall@5": 0.8846,
-            "recall@10": 1.0,
-            "mrr": 0.6161,
-            "ndcg@10": 0.6774
-          },
-          "ci95": {
-            "recall@1": [
-              0.1538,
-              0.6923
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.6923,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.4432,
-              0.7931
-            ],
-            "ndcg@10": [
-              0.5577,
-              0.8056
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.1,
-            "p95": 1.3
-          }
-        },
-        "fixed/dense/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.4231,
-            "recall@3": 0.6538,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.6179,
-            "ndcg@10": 0.6638
-          },
-          "ci95": {
-            "recall@1": [
-              0.1923,
-              0.6923
-            ],
-            "recall@3": [
-              0.3846,
-              0.8846
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.4248,
-              0.8173
-            ],
-            "ndcg@10": [
-              0.525,
-              0.8123
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.9,
-            "p95": 1.1
-          }
-        },
-        "fixed/dense/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5769,
-            "recall@3": 0.7308,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.7225,
-            "ndcg@10": 0.7439
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.8462
-            ],
-            "recall@3": [
-              0.4615,
-              0.9231
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.5174,
-              0.9103
-            ],
-            "ndcg@10": [
-              0.5952,
-              0.8832
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.0,
-            "p95": 1.2
-          }
-        },
-        "fixed/dense/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5,
-            "recall@3": 0.7308,
-            "recall@5": 0.7308,
-            "recall@10": 1.0,
-            "mrr": 0.6758,
-            "ndcg@10": 0.708
-          },
-          "ci95": {
-            "recall@1": [
-              0.2308,
-              0.7308
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.5,
-              0.9231
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.467,
-              0.8464
-            ],
-            "ndcg@10": [
-              0.5604,
-              0.8418
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.2,
-            "p95": 1.5
-          }
-        },
-        "fixed/dense/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5,
-            "recall@3": 0.7308,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.6674,
-            "ndcg@10": 0.7021
-          },
-          "ci95": {
-            "recall@1": [
-              0.2308,
-              0.7308
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.6144,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.4538,
-              0.8443
-            ],
-            "ndcg@10": [
-              0.5548,
-              0.8411
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.3,
-            "p95": 1.6
-          }
-        },
-        "fixed/hybrid/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5,
-            "recall@3": 0.7308,
-            "recall@5": 0.7308,
-            "recall@10": 1.0,
-            "mrr": 0.6873,
-            "ndcg@10": 0.7167
-          },
-          "ci95": {
-            "recall@1": [
-              0.2692,
-              0.7692
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.5,
-              0.9231
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.4876,
-              0.8668
-            ],
-            "ndcg@10": [
-              0.5758,
-              0.8622
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.0,
-            "p95": 1.2
-          }
-        },
-        "fixed/hybrid/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5769,
-            "recall@3": 0.8077,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.7404,
-            "ndcg@10": 0.7579
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.8462
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.5353,
-              0.9231
-            ],
-            "ndcg@10": [
-              0.6111,
-              0.8885
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.2,
-            "p95": 1.9
-          }
-        },
-        "fixed/hybrid/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.4231,
-            "recall@3": 0.7308,
-            "recall@5": 0.7308,
-            "recall@10": 1.0,
-            "mrr": 0.6392,
-            "ndcg@10": 0.6814
-          },
-          "ci95": {
-            "recall@1": [
-              0.1923,
-              0.6923
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.5,
-              0.9231
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.4541,
-              0.8077
-            ],
-            "ndcg@10": [
-              0.5549,
-              0.8134
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.3,
-            "p95": 1.5
-          }
-        },
-        "fixed/hybrid/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.4231,
-            "recall@3": 0.8077,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.652,
-            "ndcg@10": 0.6925
-          },
-          "ci95": {
-            "recall@1": [
-              0.1923,
-              0.6923
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.4707,
-              0.8205
-            ],
-            "ndcg@10": [
-              0.5675,
-              0.8176
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.4,
-            "p95": 1.6
-          }
-        },
-        "provision/lexical/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.7308,
-            "recall@5": 0.8846,
-            "recall@10": 0.9231,
-            "mrr": 0.7231,
-            "ndcg@10": 0.7564
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.7702
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.6923,
-              1.0
-            ],
-            "recall@10": [
-              0.7692,
-              1.0
-            ],
-            "mrr": [
-              0.5154,
-              0.9
-            ],
-            "ndcg@10": [
-              0.5696,
-              0.9089
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.7,
-            "p95": 0.9
-          }
-        },
-        "provision/lexical/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.8077,
-            "recall@5": 0.8077,
-            "recall@10": 1.0,
-            "mrr": 0.7271,
-            "ndcg@10": 0.7766
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.7692
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.5311,
-              0.9103
-            ],
-            "ndcg@10": [
-              0.6355,
-              0.9176
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.9,
-            "p95": 1.1
-          }
-        },
-        "provision/lexical/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.7308,
-            "recall@5": 0.8846,
-            "recall@10": 0.9231,
-            "mrr": 0.7231,
-            "ndcg@10": 0.7579
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.7702
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.6923,
-              1.0
-            ],
-            "recall@10": [
-              0.7692,
-              1.0
-            ],
-            "mrr": [
-              0.5154,
-              0.9
-            ],
-            "ndcg@10": [
-              0.5696,
-              0.9104
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.8,
-            "p95": 1.2
-          }
-        },
-        "provision/lexical/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.6154,
-            "recall@3": 0.8077,
-            "recall@5": 0.9615,
-            "recall@10": 1.0,
-            "mrr": 0.8,
-            "ndcg@10": 0.8349
-          },
-          "ci95": {
-            "recall@1": [
-              0.3846,
-              0.8462
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.8846,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.6154,
-              0.9615
-            ],
-            "ndcg@10": [
-              0.6977,
-              0.9528
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.0,
-            "p95": 1.3
-          }
-        },
-        "provision/dense/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.6538,
-            "recall@5": 0.6538,
-            "recall@10": 0.7308,
-            "mrr": 0.6538,
-            "ndcg@10": 0.6515
-          },
-          "ci95": {
-            "recall@1": [
-              0.2692,
-              0.8077
-            ],
-            "recall@3": [
-              0.3846,
-              0.8846
-            ],
-            "recall@5": [
-              0.3846,
-              0.8846
-            ],
-            "recall@10": [
-              0.4615,
-              0.924
-            ],
-            "mrr": [
-              0.4103,
-              0.8718
-            ],
-            "ndcg@10": [
-              0.412,
-              0.8636
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.4,
-            "p95": 3.2
-          }
-        },
-        "provision/dense/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.6154,
-            "recall@3": 0.6538,
-            "recall@5": 0.8077,
-            "recall@10": 0.8077,
-            "mrr": 0.7269,
-            "ndcg@10": 0.7254
-          },
-          "ci95": {
-            "recall@1": [
-              0.3846,
-              0.8462
-            ],
-            "recall@3": [
-              0.3846,
-              0.8846
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              0.5769,
-              1.0
-            ],
-            "mrr": [
-              0.4962,
-              0.9385
-            ],
-            "ndcg@10": [
-              0.5087,
-              0.9231
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.6,
-            "p95": 2.8
-          }
-        },
-        "provision/dense/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.4615,
-            "recall@3": 0.7308,
-            "recall@5": 0.7308,
-            "recall@10": 0.8077,
-            "mrr": 0.6667,
-            "ndcg@10": 0.6817
-          },
-          "ci95": {
-            "recall@1": [
-              0.1923,
-              0.7308
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.5,
-              0.9231
-            ],
-            "recall@10": [
-              0.5769,
-              1.0
-            ],
-            "mrr": [
-              0.4487,
-              0.8846
-            ],
-            "ndcg@10": [
-              0.4759,
-              0.8653
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.5,
-            "p95": 3.3
-          }
-        },
-        "provision/dense/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.8077,
-            "recall@5": 0.8077,
-            "recall@10": 0.8077,
-            "mrr": 0.7308,
-            "ndcg@10": 0.7312
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.7692
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              0.5769,
-              1.0
-            ],
-            "mrr": [
-              0.5385,
-              0.9231
-            ],
-            "ndcg@10": [
-              0.5275,
-              0.9135
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.6,
-            "p95": 3.1
-          }
-        },
-        "provision/hybrid/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.6538,
-            "recall@5": 0.7308,
-            "recall@10": 0.9615,
-            "mrr": 0.6962,
-            "ndcg@10": 0.7347
-          },
-          "ci95": {
-            "recall@1": [
-              0.2692,
-              0.8077
-            ],
-            "recall@3": [
-              0.3846,
-              0.8846
-            ],
-            "recall@5": [
-              0.5,
-              0.9231
-            ],
-            "recall@10": [
-              0.8846,
-              1.0
-            ],
-            "mrr": [
-              0.475,
-              0.8942
-            ],
-            "ndcg@10": [
-              0.5619,
-              0.8892
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.5,
-            "p95": 3.5
-          }
-        },
-        "provision/hybrid/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.6154,
-            "recall@3": 0.7308,
-            "recall@5": 0.8077,
-            "recall@10": 0.9615,
-            "mrr": 0.7671,
-            "ndcg@10": 0.7905
-          },
-          "ci95": {
-            "recall@1": [
-              0.3846,
-              0.8462
-            ],
-            "recall@3": [
-              0.4615,
-              0.924
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              0.8846,
-              1.0
-            ],
-            "mrr": [
-              0.562,
-              0.9423
-            ],
-            "ndcg@10": [
-              0.6307,
-              0.9282
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.8,
-            "p95": 3.0
-          }
-        },
-        "provision/hybrid/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.4615,
-            "recall@3": 0.7308,
-            "recall@5": 0.8846,
-            "recall@10": 0.9615,
-            "mrr": 0.6932,
-            "ndcg@10": 0.737
-          },
-          "ci95": {
-            "recall@1": [
-              0.1923,
-              0.7308
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.6923,
-              1.0
-            ],
-            "recall@10": [
-              0.8846,
-              1.0
-            ],
-            "mrr": [
-              0.5017,
-              0.8846
-            ],
-            "ndcg@10": [
-              0.5919,
-              0.8773
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.7,
-            "p95": 3.0
-          }
-        },
-        "provision/hybrid/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.8077,
-            "recall@5": 0.9615,
-            "recall@10": 0.9615,
-            "mrr": 0.7615,
-            "ndcg@10": 0.7907
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.7702
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.8846,
-              1.0
-            ],
-            "recall@10": [
-              0.8846,
-              1.0
-            ],
-            "mrr": [
-              0.5846,
-              0.9231
-            ],
-            "ndcg@10": [
-              0.657,
-              0.9135
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.8,
-            "p95": 3.1
-          }
-        },
-        "provision_header/lexical/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5769,
-            "recall@3": 0.8077,
-            "recall@5": 0.8077,
-            "recall@10": 0.9231,
-            "mrr": 0.7179,
-            "ndcg@10": 0.7569
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.8077
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              0.7692,
-              1.0
-            ],
-            "mrr": [
-              0.5128,
-              0.9103
-            ],
-            "ndcg@10": [
-              0.5743,
-              0.9057
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.8,
-            "p95": 1.2
-          }
-        },
-        "provision_header/lexical/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5769,
-            "recall@3": 0.7308,
-            "recall@5": 0.8846,
-            "recall@10": 1.0,
-            "mrr": 0.7231,
-            "ndcg@10": 0.778
-          },
-          "ci95": {
-            "recall@1": [
-              0.3462,
-              0.8077
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.6923,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.5281,
-              0.9
-            ],
-            "ndcg@10": [
-              0.6267,
-              0.9132
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.9,
-            "p95": 1.2
-          }
-        },
-        "provision_header/lexical/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.7692,
-            "recall@3": 0.7692,
-            "recall@5": 0.8462,
-            "recall@10": 0.9231,
-            "mrr": 0.859,
-            "ndcg@10": 0.8526
-          },
-          "ci95": {
-            "recall@1": [
-              0.5385,
-              0.9615
-            ],
-            "recall@3": [
-              0.5385,
-              0.9615
-            ],
-            "recall@5": [
-              0.6154,
-              1.0
-            ],
-            "recall@10": [
-              0.7692,
-              1.0
-            ],
-            "mrr": [
-              0.641,
-              1.0
-            ],
-            "ndcg@10": [
-              0.6598,
-              0.9885
-            ]
-          },
-          "latency_ms": {
-            "p50": 0.9,
-            "p95": 1.1
-          }
-        },
-        "provision_header/lexical/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.7692,
-            "recall@3": 0.8462,
-            "recall@5": 0.9231,
-            "recall@10": 1.0,
-            "mrr": 0.8974,
-            "ndcg@10": 0.9011
-          },
-          "ci95": {
-            "recall@1": [
-              0.5385,
-              0.9615
-            ],
-            "recall@3": [
-              0.6923,
-              0.9615
-            ],
-            "recall@5": [
-              0.7692,
-              1.0
-            ],
-            "recall@10": [
-              1.0,
-              1.0
-            ],
-            "mrr": [
-              0.7308,
-              1.0
-            ],
-            "ndcg@10": [
-              0.7831,
-              0.9885
-            ]
-          },
-          "latency_ms": {
-            "p50": 1.0,
-            "p95": 1.3
-          }
-        },
-        "provision_header/dense/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3077,
-            "recall@3": 0.3846,
-            "recall@5": 0.5,
-            "recall@10": 0.8077,
-            "mrr": 0.4828,
-            "ndcg@10": 0.5243
-          },
-          "ci95": {
-            "recall@1": [
-              0.0769,
-              0.5385
-            ],
-            "recall@3": [
-              0.1538,
-              0.6154
-            ],
-            "recall@5": [
-              0.2308,
-              0.7308
-            ],
-            "recall@10": [
-              0.5769,
-              1.0
-            ],
-            "mrr": [
-              0.252,
-              0.7033
-            ],
-            "ndcg@10": [
-              0.3411,
-              0.7085
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.4,
-            "p95": 2.6
-          }
-        },
-        "provision_header/dense/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3846,
-            "recall@3": 0.4615,
-            "recall@5": 0.5769,
-            "recall@10": 0.7308,
-            "mrr": 0.5392,
-            "ndcg@10": 0.5516
-          },
-          "ci95": {
-            "recall@1": [
-              0.1538,
-              0.6538
-            ],
-            "recall@3": [
-              0.2308,
-              0.6923
-            ],
-            "recall@5": [
-              0.3077,
-              0.8077
-            ],
-            "recall@10": [
-              0.5,
-              0.9231
-            ],
-            "mrr": [
-              0.3007,
-              0.7803
-            ],
-            "ndcg@10": [
-              0.3368,
-              0.7655
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.6,
-            "p95": 2.8
-          }
-        },
-        "provision_header/dense/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.4615,
-            "recall@3": 0.7308,
-            "recall@5": 0.8077,
-            "recall@10": 0.9615,
-            "mrr": 0.6802,
-            "ndcg@10": 0.7209
-          },
-          "ci95": {
-            "recall@1": [
-              0.2308,
-              0.7308
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              0.8846,
-              1.0
-            ],
-            "mrr": [
-              0.4861,
-              0.8847
-            ],
-            "ndcg@10": [
-              0.5739,
-              0.8723
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.6,
-            "p95": 2.9
-          }
-        },
-        "provision_header/dense/rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3077,
-            "recall@3": 0.6538,
-            "recall@5": 0.6538,
-            "recall@10": 0.8077,
-            "mrr": 0.5604,
-            "ndcg@10": 0.5941
-          },
-          "ci95": {
-            "recall@1": [
-              0.0769,
-              0.5385
-            ],
-            "recall@3": [
-              0.3846,
-              0.8846
-            ],
-            "recall@5": [
-              0.3846,
-              0.8846
-            ],
-            "recall@10": [
-              0.5769,
-              1.0
-            ],
-            "mrr": [
-              0.3407,
-              0.7527
-            ],
-            "ndcg@10": [
-              0.3992,
-              0.7708
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.7,
-            "p95": 3.1
-          }
-        },
-        "provision_header/hybrid/no-rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.3846,
-            "recall@3": 0.7308,
-            "recall@5": 0.8077,
-            "recall@10": 0.8846,
-            "mrr": 0.6218,
-            "ndcg@10": 0.6601
-          },
-          "ci95": {
-            "recall@1": [
-              0.1538,
-              0.6154
-            ],
-            "recall@3": [
-              0.5,
-              0.9231
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              0.6923,
-              1.0
-            ],
-            "mrr": [
-              0.4103,
-              0.8077
-            ],
-            "ndcg@10": [
-              0.4928,
-              0.8109
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.8,
-            "p95": 3.4
-          }
-        },
-        "provision_header/hybrid/no-rerank/glossary": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.4615,
-            "recall@3": 0.6538,
-            "recall@5": 0.7308,
-            "recall@10": 0.9615,
-            "mrr": 0.668,
-            "ndcg@10": 0.71
-          },
-          "ci95": {
-            "recall@1": [
-              0.2308,
-              0.6923
-            ],
-            "recall@3": [
-              0.3846,
-              0.8846
-            ],
-            "recall@5": [
-              0.5,
-              0.9231
-            ],
-            "recall@10": [
-              0.8846,
-              1.0
-            ],
-            "mrr": [
-              0.4579,
-              0.8654
-            ],
-            "ndcg@10": [
-              0.5566,
-              0.8585
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.9,
-            "p95": 3.4
-          }
-        },
-        "provision_header/hybrid/rerank/none": {
-          "n": 13,
-          "searches": 15,
-          "means": {
-            "recall@1": 0.5385,
-            "recall@3": 0.8077,
-            "recall@5": 0.8077,
-            "recall@10": 0.8846,
-            "mrr": 0.7308,
-            "ndcg@10": 0.7424
-          },
-          "ci95": {
-            "recall@1": [
-              0.3077,
-              0.7692
-            ],
-            "recall@3": [
-              0.5769,
-              1.0
-            ],
-            "recall@5": [
-              0.5769,
-              1.0
-            ],
-            "recall@10": [
-              0.6923,
-              1.0
-            ],
-            "mrr": [
-              0.5256,
-              0.9231
-            ],
-            "ndcg@10": [
-              0.5625,
-              0.8972
-            ]
-          },
-          "latency_ms": {
-            "p50": 2.9,
-            "p95": 3.6
-          }
-        },
         "provision_header/hybrid/rerank/glossary": {
           "n": 13,
           "searches": 15,
@@ -3093,8 +1623,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 3.0,
-            "p95": 3.3
+            "p50": 2.8,
+            "p95": 3.1
           }
         }
       }
@@ -3139,8 +1669,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 10.3,
-            "p95": 16.3
+            "p50": 9.5,
+            "p95": 14.5
           }
         },
         "fixed/lexical/no-rerank/glossary": {
@@ -3181,8 +1711,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 9.6,
-            "p95": 12.1
+            "p50": 10.9,
+            "p95": 14.6
           }
         },
         "fixed/lexical/rerank/none": {
@@ -3223,8 +1753,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 10.9,
-            "p95": 13.2
+            "p50": 9.5,
+            "p95": 12.6
           }
         },
         "fixed/lexical/rerank/glossary": {
@@ -3265,8 +1795,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 10.0,
-            "p95": 11.7
+            "p50": 10.1,
+            "p95": 11.9
           }
         },
         "fixed/dense/no-rerank/none": {
@@ -3307,8 +1837,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 36.7,
-            "p95": 39.3
+            "p50": 37.5,
+            "p95": 40.2
           }
         },
         "fixed/dense/no-rerank/glossary": {
@@ -3349,8 +1879,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 36.3,
-            "p95": 50.0
+            "p50": 38.1,
+            "p95": 40.3
           }
         },
         "fixed/dense/rerank/none": {
@@ -3392,7 +1922,7 @@
           },
           "latency_ms": {
             "p50": 37.6,
-            "p95": 39.5
+            "p95": 39.6
           }
         },
         "fixed/dense/rerank/glossary": {
@@ -3433,8 +1963,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 38.2,
-            "p95": 40.8
+            "p50": 37.8,
+            "p95": 40.0
           }
         },
         "fixed/hybrid/no-rerank/none": {
@@ -3475,8 +2005,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 43.5,
-            "p95": 50.0
+            "p50": 40.7,
+            "p95": 42.8
           }
         },
         "fixed/hybrid/no-rerank/glossary": {
@@ -3517,8 +2047,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 42.4,
-            "p95": 46.0
+            "p50": 38.4,
+            "p95": 42.7
           }
         },
         "fixed/hybrid/rerank/none": {
@@ -3559,8 +2089,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 42.7,
-            "p95": 44.2
+            "p50": 39.0,
+            "p95": 41.4
           }
         },
         "fixed/hybrid/rerank/glossary": {
@@ -3601,8 +2131,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 42.4,
-            "p95": 45.1
+            "p50": 39.6,
+            "p95": 43.8
           }
         },
         "provision/lexical/no-rerank/none": {
@@ -3643,8 +2173,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 13.4,
-            "p95": 18.0
+            "p50": 12.5,
+            "p95": 21.9
           }
         },
         "provision/lexical/no-rerank/glossary": {
@@ -3685,8 +2215,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 14.7,
-            "p95": 18.4
+            "p50": 12.9,
+            "p95": 16.5
           }
         },
         "provision/lexical/rerank/none": {
@@ -3727,8 +2257,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 14.1,
-            "p95": 18.2
+            "p50": 12.7,
+            "p95": 16.5
           }
         },
         "provision/lexical/rerank/glossary": {
@@ -3769,8 +2299,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 14.7,
-            "p95": 18.3
+            "p50": 13.5,
+            "p95": 16.9
           }
         },
         "provision/dense/no-rerank/none": {
@@ -3811,8 +2341,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 102.8,
-            "p95": 123.1
+            "p50": 92.1,
+            "p95": 98.8
           }
         },
         "provision/dense/no-rerank/glossary": {
@@ -3853,8 +2383,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 87.8,
-            "p95": 103.8
+            "p50": 92.5,
+            "p95": 96.3
           }
         },
         "provision/dense/rerank/none": {
@@ -3895,8 +2425,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 101.4,
-            "p95": 106.8
+            "p50": 92.6,
+            "p95": 96.6
           }
         },
         "provision/dense/rerank/glossary": {
@@ -3937,8 +2467,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 102.8,
-            "p95": 116.3
+            "p50": 91.5,
+            "p95": 95.5
           }
         },
         "provision/hybrid/no-rerank/none": {
@@ -3979,8 +2509,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 102.2,
-            "p95": 125.2
+            "p50": 105.8,
+            "p95": 120.8
           }
         },
         "provision/hybrid/no-rerank/glossary": {
@@ -4021,8 +2551,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 109.9,
-            "p95": 119.5
+            "p50": 109.3,
+            "p95": 115.7
           }
         },
         "provision/hybrid/rerank/none": {
@@ -4063,8 +2593,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 111.5,
-            "p95": 126.2
+            "p50": 100.1,
+            "p95": 115.2
           }
         },
         "provision/hybrid/rerank/glossary": {
@@ -4105,8 +2635,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 110.8,
-            "p95": 138.2
+            "p50": 105.1,
+            "p95": 111.2
           }
         },
         "provision_header/lexical/no-rerank/none": {
@@ -4148,7 +2678,7 @@
           },
           "latency_ms": {
             "p50": 14.5,
-            "p95": 19.1
+            "p95": 20.1
           }
         },
         "provision_header/lexical/no-rerank/glossary": {
@@ -4189,8 +2719,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 15.8,
-            "p95": 20.0
+            "p50": 15.4,
+            "p95": 18.6
           }
         },
         "provision_header/lexical/rerank/none": {
@@ -4231,8 +2761,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 14.9,
-            "p95": 17.8
+            "p50": 14.4,
+            "p95": 17.5
           }
         },
         "provision_header/lexical/rerank/glossary": {
@@ -4273,8 +2803,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 15.5,
-            "p95": 20.9
+            "p50": 15.1,
+            "p95": 19.9
           }
         },
         "provision_header/dense/no-rerank/none": {
@@ -4315,8 +2845,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 107.0,
-            "p95": 168.3
+            "p50": 99.4,
+            "p95": 112.0
           }
         },
         "provision_header/dense/no-rerank/glossary": {
@@ -4357,8 +2887,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 95.5,
-            "p95": 122.1
+            "p50": 100.7,
+            "p95": 113.8
           }
         },
         "provision_header/dense/rerank/none": {
@@ -4399,8 +2929,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 106.3,
-            "p95": 134.1
+            "p50": 100.5,
+            "p95": 121.8
           }
         },
         "provision_header/dense/rerank/glossary": {
@@ -4441,8 +2971,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 95.3,
-            "p95": 101.0
+            "p50": 98.2,
+            "p95": 115.8
           }
         },
         "provision_header/hybrid/no-rerank/none": {
@@ -4483,8 +3013,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 106.4,
-            "p95": 136.0
+            "p50": 109.6,
+            "p95": 141.2
           }
         },
         "provision_header/hybrid/no-rerank/glossary": {
@@ -4525,8 +3055,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 108.8,
-            "p95": 120.7
+            "p50": 110.6,
+            "p95": 123.0
           }
         },
         "provision_header/hybrid/rerank/none": {
@@ -4567,8 +3097,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 111.5,
-            "p95": 130.6
+            "p50": 107.4,
+            "p95": 116.2
           }
         },
         "provision_header/hybrid/rerank/glossary": {
@@ -4609,1482 +3139,12 @@
             ]
           },
           "latency_ms": {
-            "p50": 107.6,
-            "p95": 117.5
+            "p50": 106.4,
+            "p95": 115.8
           }
         }
       },
       "test": {
-        "fixed/lexical/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2059,
-            "recall@3": 0.4412,
-            "recall@5": 0.5,
-            "recall@10": 0.5294,
-            "mrr": 0.348,
-            "ndcg@10": 0.3596
-          },
-          "ci95": {
-            "recall@1": [
-              0.0588,
-              0.4118
-            ],
-            "recall@3": [
-              0.2059,
-              0.6471
-            ],
-            "recall@5": [
-              0.264,
-              0.7353
-            ],
-            "recall@10": [
-              0.2941,
-              0.7647
-            ],
-            "mrr": [
-              0.1667,
-              0.5392
-            ],
-            "ndcg@10": [
-              0.1775,
-              0.5448
-            ]
-          },
-          "latency_ms": {
-            "p50": 9.5,
-            "p95": 10.6
-          }
-        },
-        "fixed/lexical/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2647,
-            "recall@3": 0.5,
-            "recall@5": 0.5588,
-            "recall@10": 0.6471,
-            "mrr": 0.4142,
-            "ndcg@10": 0.424
-          },
-          "ci95": {
-            "recall@1": [
-              0.0588,
-              0.4706
-            ],
-            "recall@3": [
-              0.2941,
-              0.7353
-            ],
-            "recall@5": [
-              0.3235,
-              0.7941
-            ],
-            "recall@10": [
-              0.4118,
-              0.8235
-            ],
-            "mrr": [
-              0.2279,
-              0.6201
-            ],
-            "ndcg@10": [
-              0.2585,
-              0.6014
-            ]
-          },
-          "latency_ms": {
-            "p50": 9.7,
-            "p95": 16.1
-          }
-        },
-        "fixed/lexical/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1471,
-            "recall@3": 0.3529,
-            "recall@5": 0.4118,
-            "recall@10": 0.4706,
-            "mrr": 0.299,
-            "ndcg@10": 0.3287
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.3529
-            ],
-            "recall@3": [
-              0.1176,
-              0.5882
-            ],
-            "recall@5": [
-              0.2059,
-              0.6176
-            ],
-            "recall@10": [
-              0.2353,
-              0.7059
-            ],
-            "mrr": [
-              0.1275,
-              0.4804
-            ],
-            "ndcg@10": [
-              0.1518,
-              0.5073
-            ]
-          },
-          "latency_ms": {
-            "p50": 10.3,
-            "p95": 12.0
-          }
-        },
-        "fixed/lexical/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1471,
-            "recall@3": 0.3529,
-            "recall@5": 0.4118,
-            "recall@10": 0.5294,
-            "mrr": 0.3056,
-            "ndcg@10": 0.3396
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.3529
-            ],
-            "recall@3": [
-              0.1176,
-              0.5882
-            ],
-            "recall@5": [
-              0.2059,
-              0.6176
-            ],
-            "recall@10": [
-              0.2941,
-              0.7647
-            ],
-            "mrr": [
-              0.1371,
-              0.4853
-            ],
-            "ndcg@10": [
-              0.1625,
-              0.5083
-            ]
-          },
-          "latency_ms": {
-            "p50": 9.9,
-            "p95": 15.9
-          }
-        },
-        "fixed/dense/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1471,
-            "recall@3": 0.2647,
-            "recall@5": 0.2941,
-            "recall@10": 0.3235,
-            "mrr": 0.232,
-            "ndcg@10": 0.2451
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.3243
-            ],
-            "recall@3": [
-              0.0588,
-              0.4706
-            ],
-            "recall@5": [
-              0.0588,
-              0.5294
-            ],
-            "recall@10": [
-              0.1169,
-              0.5588
-            ],
-            "mrr": [
-              0.049,
-              0.4412
-            ],
-            "ndcg@10": [
-              0.0588,
-              0.4453
-            ]
-          },
-          "latency_ms": {
-            "p50": 36.3,
-            "p95": 39.5
-          }
-        },
-        "fixed/dense/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1471,
-            "recall@3": 0.2647,
-            "recall@5": 0.2941,
-            "recall@10": 0.3824,
-            "mrr": 0.2418,
-            "ndcg@10": 0.266
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.3243
-            ],
-            "recall@3": [
-              0.0588,
-              0.4706
-            ],
-            "recall@5": [
-              0.0588,
-              0.5294
-            ],
-            "recall@10": [
-              0.1765,
-              0.6176
-            ],
-            "mrr": [
-              0.0685,
-              0.4478
-            ],
-            "ndcg@10": [
-              0.0899,
-              0.4663
-            ]
-          },
-          "latency_ms": {
-            "p50": 37.8,
-            "p95": 42.4
-          }
-        },
-        "fixed/dense/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1765,
-            "recall@3": 0.2941,
-            "recall@5": 0.3235,
-            "recall@10": 0.3235,
-            "mrr": 0.2843,
-            "ndcg@10": 0.2718
-          },
-          "ci95": {
-            "recall@1": [
-              0.0294,
-              0.3537
-            ],
-            "recall@3": [
-              0.0882,
-              0.5
-            ],
-            "recall@5": [
-              0.1176,
-              0.5588
-            ],
-            "recall@10": [
-              0.1176,
-              0.5588
-            ],
-            "mrr": [
-              0.098,
-              0.4902
-            ],
-            "ndcg@10": [
-              0.0949,
-              0.4638
-            ]
-          },
-          "latency_ms": {
-            "p50": 37.7,
-            "p95": 39.3
-          }
-        },
-        "fixed/dense/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1765,
-            "recall@3": 0.2941,
-            "recall@5": 0.3235,
-            "recall@10": 0.3824,
-            "mrr": 0.2902,
-            "ndcg@10": 0.2888
-          },
-          "ci95": {
-            "recall@1": [
-              0.0294,
-              0.3537
-            ],
-            "recall@3": [
-              0.0882,
-              0.5
-            ],
-            "recall@5": [
-              0.1176,
-              0.5588
-            ],
-            "recall@10": [
-              0.1765,
-              0.6176
-            ],
-            "mrr": [
-              0.1078,
-              0.4961
-            ],
-            "ndcg@10": [
-              0.1183,
-              0.4809
-            ]
-          },
-          "latency_ms": {
-            "p50": 38.7,
-            "p95": 40.1
-          }
-        },
-        "fixed/hybrid/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2353,
-            "recall@3": 0.3235,
-            "recall@5": 0.3235,
-            "recall@10": 0.5,
-            "mrr": 0.3368,
-            "ndcg@10": 0.3499
-          },
-          "ci95": {
-            "recall@1": [
-              0.0588,
-              0.4412
-            ],
-            "recall@3": [
-              0.1176,
-              0.5588
-            ],
-            "recall@5": [
-              0.1176,
-              0.5588
-            ],
-            "recall@10": [
-              0.264,
-              0.7353
-            ],
-            "mrr": [
-              0.1397,
-              0.5463
-            ],
-            "ndcg@10": [
-              0.1547,
-              0.548
-            ]
-          },
-          "latency_ms": {
-            "p50": 42.4,
-            "p95": 45.2
-          }
-        },
-        "fixed/hybrid/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2941,
-            "recall@3": 0.4412,
-            "recall@5": 0.4412,
-            "recall@10": 0.5588,
-            "mrr": 0.4064,
-            "ndcg@10": 0.4142
-          },
-          "ci95": {
-            "recall@1": [
-              0.1176,
-              0.5
-            ],
-            "recall@3": [
-              0.2059,
-              0.6772
-            ],
-            "recall@5": [
-              0.2059,
-              0.6772
-            ],
-            "recall@10": [
-              0.3235,
-              0.7941
-            ],
-            "mrr": [
-              0.2078,
-              0.6223
-            ],
-            "ndcg@10": [
-              0.2305,
-              0.6249
-            ]
-          },
-          "latency_ms": {
-            "p50": 41.7,
-            "p95": 44.3
-          }
-        },
-        "fixed/hybrid/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1765,
-            "recall@3": 0.3529,
-            "recall@5": 0.4412,
-            "recall@10": 0.5294,
-            "mrr": 0.335,
-            "ndcg@10": 0.3549
-          },
-          "ci95": {
-            "recall@1": [
-              0.0294,
-              0.3537
-            ],
-            "recall@3": [
-              0.1176,
-              0.5882
-            ],
-            "recall@5": [
-              0.2059,
-              0.6471
-            ],
-            "recall@10": [
-              0.2941,
-              0.7647
-            ],
-            "mrr": [
-              0.1536,
-              0.5294
-            ],
-            "ndcg@10": [
-              0.1651,
-              0.5371
-            ]
-          },
-          "latency_ms": {
-            "p50": 42.3,
-            "p95": 45.6
-          }
-        },
-        "fixed/hybrid/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1765,
-            "recall@3": 0.3529,
-            "recall@5": 0.4412,
-            "recall@10": 0.5882,
-            "mrr": 0.3343,
-            "ndcg@10": 0.3662
-          },
-          "ci95": {
-            "recall@1": [
-              0.0294,
-              0.3537
-            ],
-            "recall@3": [
-              0.1471,
-              0.5588
-            ],
-            "recall@5": [
-              0.2059,
-              0.6471
-            ],
-            "recall@10": [
-              0.3529,
-              0.8235
-            ],
-            "mrr": [
-              0.1578,
-              0.5255
-            ],
-            "ndcg@10": [
-              0.1882,
-              0.5448
-            ]
-          },
-          "latency_ms": {
-            "p50": 42.5,
-            "p95": 54.7
-          }
-        },
-        "provision/lexical/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.3235,
-            "recall@3": 0.4706,
-            "recall@5": 0.5294,
-            "recall@10": 0.5588,
-            "mrr": 0.4431,
-            "ndcg@10": 0.4542
-          },
-          "ci95": {
-            "recall@1": [
-              0.1176,
-              0.5294
-            ],
-            "recall@3": [
-              0.2647,
-              0.7059
-            ],
-            "recall@5": [
-              0.3235,
-              0.7647
-            ],
-            "recall@10": [
-              0.3235,
-              0.7941
-            ],
-            "mrr": [
-              0.2392,
-              0.6588
-            ],
-            "ndcg@10": [
-              0.2662,
-              0.6649
-            ]
-          },
-          "latency_ms": {
-            "p50": 14.8,
-            "p95": 16.3
-          }
-        },
-        "provision/lexical/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.3235,
-            "recall@3": 0.5294,
-            "recall@5": 0.6176,
-            "recall@10": 0.7353,
-            "mrr": 0.5069,
-            "ndcg@10": 0.5464
-          },
-          "ci95": {
-            "recall@1": [
-              0.1176,
-              0.5294
-            ],
-            "recall@3": [
-              0.3235,
-              0.7353
-            ],
-            "recall@5": [
-              0.3824,
-              0.7941
-            ],
-            "recall@10": [
-              0.5294,
-              0.9118
-            ],
-            "mrr": [
-              0.3058,
-              0.6882
-            ],
-            "ndcg@10": [
-              0.3523,
-              0.7157
-            ]
-          },
-          "latency_ms": {
-            "p50": 14.4,
-            "p95": 15.9
-          }
-        },
-        "provision/lexical/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.2059,
-            "recall@5": 0.5294,
-            "recall@10": 0.5882,
-            "mrr": 0.2545,
-            "ndcg@10": 0.3269
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.0294,
-              0.3824
-            ],
-            "recall@5": [
-              0.3235,
-              0.7647
-            ],
-            "recall@10": [
-              0.3824,
-              0.7941
-            ],
-            "mrr": [
-              0.1242,
-              0.4086
-            ],
-            "ndcg@10": [
-              0.1886,
-              0.4826
-            ]
-          },
-          "latency_ms": {
-            "p50": 14.8,
-            "p95": 19.8
-          }
-        },
-        "provision/lexical/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.2059,
-            "recall@5": 0.5294,
-            "recall@10": 0.6471,
-            "mrr": 0.2618,
-            "ndcg@10": 0.3454
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.0294,
-              0.3824
-            ],
-            "recall@5": [
-              0.3235,
-              0.7647
-            ],
-            "recall@10": [
-              0.4412,
-              0.8529
-            ],
-            "mrr": [
-              0.1362,
-              0.4096
-            ],
-            "ndcg@10": [
-              0.2077,
-              0.4952
-            ]
-          },
-          "latency_ms": {
-            "p50": 15.3,
-            "p95": 18.6
-          }
-        },
-        "provision/dense/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.2647,
-            "recall@5": 0.2647,
-            "recall@10": 0.3235,
-            "mrr": 0.1961,
-            "ndcg@10": 0.2232
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.0588,
-              0.4706
-            ],
-            "recall@5": [
-              0.0588,
-              0.4706
-            ],
-            "recall@10": [
-              0.1176,
-              0.5301
-            ],
-            "mrr": [
-              0.0586,
-              0.3824
-            ],
-            "ndcg@10": [
-              0.0655,
-              0.4044
-            ]
-          },
-          "latency_ms": {
-            "p50": 101.6,
-            "p95": 108.5
-          }
-        },
-        "provision/dense/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.3235,
-            "recall@5": 0.3235,
-            "recall@10": 0.4412,
-            "mrr": 0.2353,
-            "ndcg@10": 0.2812
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.1176,
-              0.5294
-            ],
-            "recall@5": [
-              0.1176,
-              0.5294
-            ],
-            "recall@10": [
-              0.2353,
-              0.6471
-            ],
-            "mrr": [
-              0.098,
-              0.402
-            ],
-            "ndcg@10": [
-              0.1235,
-              0.4471
-            ]
-          },
-          "latency_ms": {
-            "p50": 88.4,
-            "p95": 91.9
-          }
-        },
-        "provision/dense/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.0882,
-            "recall@3": 0.1471,
-            "recall@5": 0.2941,
-            "recall@10": 0.3529,
-            "mrr": 0.1898,
-            "ndcg@10": 0.2101
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2353
-            ],
-            "recall@3": [
-              0.0,
-              0.3235
-            ],
-            "recall@5": [
-              0.1176,
-              0.5
-            ],
-            "recall@10": [
-              0.1471,
-              0.5588
-            ],
-            "mrr": [
-              0.0574,
-              0.36
-            ],
-            "ndcg@10": [
-              0.081,
-              0.3701
-            ]
-          },
-          "latency_ms": {
-            "p50": 102.3,
-            "p95": 106.0
-          }
-        },
-        "provision/dense/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.0882,
-            "recall@3": 0.1471,
-            "recall@5": 0.3529,
-            "recall@10": 0.4706,
-            "mrr": 0.211,
-            "ndcg@10": 0.2532
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2353
-            ],
-            "recall@3": [
-              0.0,
-              0.3235
-            ],
-            "recall@5": [
-              0.1471,
-              0.5882
-            ],
-            "recall@10": [
-              0.2647,
-              0.6765
-            ],
-            "mrr": [
-              0.0805,
-              0.3775
-            ],
-            "ndcg@10": [
-              0.1297,
-              0.3938
-            ]
-          },
-          "latency_ms": {
-            "p50": 89.0,
-            "p95": 92.7
-          }
-        },
-        "provision/hybrid/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2353,
-            "recall@3": 0.3529,
-            "recall@5": 0.4118,
-            "recall@10": 0.5,
-            "mrr": 0.3796,
-            "ndcg@10": 0.3753
-          },
-          "ci95": {
-            "recall@1": [
-              0.0588,
-              0.4412
-            ],
-            "recall@3": [
-              0.1471,
-              0.5588
-            ],
-            "recall@5": [
-              0.1765,
-              0.6471
-            ],
-            "recall@10": [
-              0.2941,
-              0.7059
-            ],
-            "mrr": [
-              0.1776,
-              0.5856
-            ],
-            "ndcg@10": [
-              0.2055,
-              0.5582
-            ]
-          },
-          "latency_ms": {
-            "p50": 109.8,
-            "p95": 124.5
-          }
-        },
-        "provision/hybrid/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2353,
-            "recall@3": 0.4706,
-            "recall@5": 0.4706,
-            "recall@10": 0.5882,
-            "mrr": 0.4275,
-            "ndcg@10": 0.4337
-          },
-          "ci95": {
-            "recall@1": [
-              0.0588,
-              0.4412
-            ],
-            "recall@3": [
-              0.2647,
-              0.6765
-            ],
-            "recall@5": [
-              0.2647,
-              0.6765
-            ],
-            "recall@10": [
-              0.3824,
-              0.7647
-            ],
-            "mrr": [
-              0.2328,
-              0.6164
-            ],
-            "ndcg@10": [
-              0.2623,
-              0.6
-            ]
-          },
-          "latency_ms": {
-            "p50": 109.5,
-            "p95": 122.0
-          }
-        },
-        "provision/hybrid/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.2059,
-            "recall@5": 0.4118,
-            "recall@10": 0.5294,
-            "mrr": 0.2451,
-            "ndcg@10": 0.3019
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.0294,
-              0.3824
-            ],
-            "recall@5": [
-              0.2059,
-              0.6471
-            ],
-            "recall@10": [
-              0.3235,
-              0.7647
-            ],
-            "mrr": [
-              0.1068,
-              0.4069
-            ],
-            "ndcg@10": [
-              0.1646,
-              0.4661
-            ]
-          },
-          "latency_ms": {
-            "p50": 107.2,
-            "p95": 122.7
-          }
-        },
-        "provision/hybrid/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.2647,
-            "recall@5": 0.4706,
-            "recall@10": 0.5882,
-            "mrr": 0.2618,
-            "ndcg@10": 0.3287
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.0882,
-              0.4706
-            ],
-            "recall@5": [
-              0.2647,
-              0.7059
-            ],
-            "recall@10": [
-              0.3824,
-              0.8235
-            ],
-            "mrr": [
-              0.1225,
-              0.4157
-            ],
-            "ndcg@10": [
-              0.1882,
-              0.4827
-            ]
-          },
-          "latency_ms": {
-            "p50": 110.3,
-            "p95": 113.3
-          }
-        },
-        "provision_header/lexical/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2941,
-            "recall@3": 0.3824,
-            "recall@5": 0.4412,
-            "recall@10": 0.6176,
-            "mrr": 0.407,
-            "ndcg@10": 0.4386
-          },
-          "ci95": {
-            "recall@1": [
-              0.1176,
-              0.5
-            ],
-            "recall@3": [
-              0.1765,
-              0.6176
-            ],
-            "recall@5": [
-              0.2059,
-              0.6471
-            ],
-            "recall@10": [
-              0.3824,
-              0.8235
-            ],
-            "mrr": [
-              0.2081,
-              0.6163
-            ],
-            "ndcg@10": [
-              0.258,
-              0.6275
-            ]
-          },
-          "latency_ms": {
-            "p50": 15.5,
-            "p95": 17.1
-          }
-        },
-        "provision_header/lexical/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2353,
-            "recall@3": 0.4706,
-            "recall@5": 0.5294,
-            "recall@10": 0.7941,
-            "mrr": 0.4462,
-            "ndcg@10": 0.5127
-          },
-          "ci95": {
-            "recall@1": [
-              0.0588,
-              0.4412
-            ],
-            "recall@3": [
-              0.2647,
-              0.7059
-            ],
-            "recall@5": [
-              0.2941,
-              0.7353
-            ],
-            "recall@10": [
-              0.5882,
-              0.9412
-            ],
-            "mrr": [
-              0.2736,
-              0.6319
-            ],
-            "ndcg@10": [
-              0.3514,
-              0.6726
-            ]
-          },
-          "latency_ms": {
-            "p50": 16.3,
-            "p95": 22.9
-          }
-        },
-        "provision_header/lexical/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.0588,
-            "recall@3": 0.1471,
-            "recall@5": 0.3529,
-            "recall@10": 0.6176,
-            "mrr": 0.191,
-            "ndcg@10": 0.288
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.1765
-            ],
-            "recall@3": [
-              0.0,
-              0.3235
-            ],
-            "recall@5": [
-              0.1471,
-              0.5588
-            ],
-            "recall@10": [
-              0.3824,
-              0.8235
-            ],
-            "mrr": [
-              0.094,
-              0.3198
-            ],
-            "ndcg@10": [
-              0.1702,
-              0.4155
-            ]
-          },
-          "latency_ms": {
-            "p50": 15.6,
-            "p95": 19.1
-          }
-        },
-        "provision_header/lexical/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.0588,
-            "recall@3": 0.1471,
-            "recall@5": 0.3529,
-            "recall@10": 0.7059,
-            "mrr": 0.2072,
-            "ndcg@10": 0.3196
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.1765
-            ],
-            "recall@3": [
-              0.0,
-              0.3235
-            ],
-            "recall@5": [
-              0.1471,
-              0.5588
-            ],
-            "recall@10": [
-              0.5,
-              0.8824
-            ],
-            "mrr": [
-              0.1153,
-              0.3346
-            ],
-            "ndcg@10": [
-              0.2076,
-              0.4435
-            ]
-          },
-          "latency_ms": {
-            "p50": 16.3,
-            "p95": 19.4
-          }
-        },
-        "provision_header/dense/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.2059,
-            "recall@5": 0.2941,
-            "recall@10": 0.2941,
-            "mrr": 0.1784,
-            "ndcg@10": 0.2065
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.0294,
-              0.4118
-            ],
-            "recall@5": [
-              0.1162,
-              0.5294
-            ],
-            "recall@10": [
-              0.1162,
-              0.5294
-            ],
-            "mrr": [
-              0.0392,
-              0.3647
-            ],
-            "ndcg@10": [
-              0.0588,
-              0.3976
-            ]
-          },
-          "latency_ms": {
-            "p50": 96.1,
-            "p95": 108.3
-          }
-        },
-        "provision_header/dense/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1176,
-            "recall@3": 0.2647,
-            "recall@5": 0.3529,
-            "recall@10": 0.4118,
-            "mrr": 0.2078,
-            "ndcg@10": 0.2569
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.2941
-            ],
-            "recall@3": [
-              0.0882,
-              0.4706
-            ],
-            "recall@5": [
-              0.1176,
-              0.5882
-            ],
-            "recall@10": [
-              0.1765,
-              0.6471
-            ],
-            "mrr": [
-              0.0686,
-              0.3844
-            ],
-            "ndcg@10": [
-              0.108,
-              0.4334
-            ]
-          },
-          "latency_ms": {
-            "p50": 97.4,
-            "p95": 104.8
-          }
-        },
-        "provision_header/dense/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.0588,
-            "recall@3": 0.0588,
-            "recall@5": 0.2353,
-            "recall@10": 0.2941,
-            "mrr": 0.1098,
-            "ndcg@10": 0.1574
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.1765
-            ],
-            "recall@3": [
-              0.0,
-              0.1765
-            ],
-            "recall@5": [
-              0.0588,
-              0.4706
-            ],
-            "recall@10": [
-              0.1162,
-              0.5294
-            ],
-            "mrr": [
-              0.0216,
-              0.2471
-            ],
-            "ndcg@10": [
-              0.0437,
-              0.3045
-            ]
-          },
-          "latency_ms": {
-            "p50": 103.1,
-            "p95": 120.9
-          }
-        },
-        "provision_header/dense/rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.0588,
-            "recall@3": 0.0588,
-            "recall@5": 0.2941,
-            "recall@10": 0.4118,
-            "mrr": 0.1281,
-            "ndcg@10": 0.1978
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.1765
-            ],
-            "recall@3": [
-              0.0,
-              0.1765
-            ],
-            "recall@5": [
-              0.1176,
-              0.5294
-            ],
-            "recall@10": [
-              0.1765,
-              0.6471
-            ],
-            "mrr": [
-              0.0412,
-              0.2605
-            ],
-            "ndcg@10": [
-              0.086,
-              0.3407
-            ]
-          },
-          "latency_ms": {
-            "p50": 93.7,
-            "p95": 103.8
-          }
-        },
-        "provision_header/hybrid/no-rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.1471,
-            "recall@3": 0.3235,
-            "recall@5": 0.3824,
-            "recall@10": 0.4412,
-            "mrr": 0.278,
-            "ndcg@10": 0.309
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.3235
-            ],
-            "recall@3": [
-              0.1176,
-              0.5301
-            ],
-            "recall@5": [
-              0.1765,
-              0.6176
-            ],
-            "recall@10": [
-              0.2353,
-              0.6765
-            ],
-            "mrr": [
-              0.1197,
-              0.4776
-            ],
-            "ndcg@10": [
-              0.1453,
-              0.4988
-            ]
-          },
-          "latency_ms": {
-            "p50": 106.6,
-            "p95": 120.4
-          }
-        },
-        "provision_header/hybrid/no-rerank/glossary": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.2059,
-            "recall@3": 0.4412,
-            "recall@5": 0.5,
-            "recall@10": 0.5294,
-            "mrr": 0.3676,
-            "ndcg@10": 0.3981
-          },
-          "ci95": {
-            "recall@1": [
-              0.0588,
-              0.4118
-            ],
-            "recall@3": [
-              0.2353,
-              0.6765
-            ],
-            "recall@5": [
-              0.2647,
-              0.7353
-            ],
-            "recall@10": [
-              0.3228,
-              0.7647
-            ],
-            "mrr": [
-              0.196,
-              0.5637
-            ],
-            "ndcg@10": [
-              0.2242,
-              0.5942
-            ]
-          },
-          "latency_ms": {
-            "p50": 109.4,
-            "p95": 121.1
-          }
-        },
-        "provision_header/hybrid/rerank/none": {
-          "n": 17,
-          "searches": 22,
-          "means": {
-            "recall@1": 0.0588,
-            "recall@3": 0.2647,
-            "recall@5": 0.3235,
-            "recall@10": 0.5588,
-            "mrr": 0.2153,
-            "ndcg@10": 0.2923
-          },
-          "ci95": {
-            "recall@1": [
-              0.0,
-              0.1765
-            ],
-            "recall@3": [
-              0.0588,
-              0.4412
-            ],
-            "recall@5": [
-              0.1176,
-              0.5294
-            ],
-            "recall@10": [
-              0.3529,
-              0.7941
-            ],
-            "mrr": [
-              0.1025,
-              0.355
-            ],
-            "ndcg@10": [
-              0.1725,
-              0.4331
-            ]
-          },
-          "latency_ms": {
-            "p50": 111.2,
-            "p95": 131.5
-          }
-        },
         "provision_header/hybrid/rerank/glossary": {
           "n": 17,
           "searches": 22,
@@ -6123,8 +3183,8 @@
             ]
           },
           "latency_ms": {
-            "p50": 109.7,
-            "p95": 114.9
+            "p50": 110.3,
+            "p95": 120.6
           }
         }
       }
@@ -6369,6 +3429,7 @@
     "out_of_force": 0,
     "items_checked": 39828,
     "cross_tenant": 0,
+    "wrong_version": 0,
     "hard_pass": true,
     "regression": {
       "compared_to": "evals/baselines/retrieval.mock.json",
