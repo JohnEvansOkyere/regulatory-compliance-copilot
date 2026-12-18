@@ -84,6 +84,12 @@ warn_unreachable = true
 module = ["pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# sentence-transformers is in the optional `embeddings` group (ADR-019): CI and a default
+# `uv sync` don't install it. It is imported lazily, only in adapters/retrieval/local_models.py.
+module = ["sentence_transformers", "sentence_transformers.*"]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
