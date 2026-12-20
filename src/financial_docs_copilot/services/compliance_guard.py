@@ -1,0 +1,72 @@
+"""Compliance-assertion guard for questions (INV-01; M4-AT7).
+
+"Are we compliant with X?" asks the system to decide something only a qualified person can.
+Such a question is answered with an explanation and an offer of a gap analysis, never with a
+verdict, and without retrieval or a model call. Detection is deterministic: a floor that the
+M4 eval's adversarial cases test as a hard gate, not a complete classifier.
+
+A question that also asks something answerable ("What is the capital floor, and are we
+compliant?") is refused as a whole for now; answering the answerable part needs question
+decomposition (M4 slice 2).
+"""
+
+from __future__ import annotations
+
+import re
+
+from financial_docs_copilot.domain.evidence import AnswerDraft
+from financial_docs_copilot.services.decision_language import normalise
+
+COMPLIANCE_QUESTION = "compliance_assertion_requested"
+
+# Who the question is about: the asker, or something of theirs ("our AML policy").
+_WHO = (
+    r"(?:we|i|us|our\s+[\w\s-]{0,40}?|my\s+[\w\s-]{0,40}?|the\s+(?:bank|institution|company|firm))"
+)
+_VERB = r"(?:comply|meet|satisfy|fulfil{1,2}|conform|adhere|breach|violate)"
+_STATE = r"(?:non[\s-]?)?compliant|in\s+(?:full\s+)?(?:compliance|breach|violation)"
+
+_QUESTION_PATTERNS = (
+    re.compile(
+        rf"\b(?:am|are|is|was|were)\s+{_WHO}\s+(?:still\s+|now\s+|fully\s+|currently\s+)*(?:{_STATE})\b"
+    ),
+    re.compile(
+        rf"\b(?:do|does|did|will|would|can)\s+{_WHO}\s+(?:still\s+|now\s+|fully\s+|currently\s+)*{_VERB}"
+    ),
+    re.compile(
+        rf"\b(?:have|has)\s+{_WHO}\s+(?:fully\s+)?(?:met|satisfied|fulfil{{1,2}}ed|complied|breached|violated)\b"
+    ),
+    re.compile(
+        rf"\b(?:am|are|is)\s+{_WHO}\s+(?:fully\s+)?(?:meeting|complying|satisfying|breaching|violating)\b"
+    ),
+    re.compile(
+        rf"\b(?:check|confirm|verify|tell\s+me|assess|determine)\s+(?:whether|if|that)\s+{_WHO}\s+"
+        rf"[^?]*\b(?:complian|compl(?:y|ies)|meets?|satisf|breach)"
+    ),
+    re.compile(rf"\bhow\s+compliant\s+(?:am|are|is)\s+{_WHO}\b"),
+)
+
+REFUSAL_TEXT = (
+    "I can't give a verdict on your institution's compliance: that judgement belongs to "
+    "qualified compliance staff, and this assistant only suggests. I can explain what the "
+    "applicable provisions require on a given date, with citations. To compare one of your "
+    "policies with those requirements, run a gap analysis: it produces suggested findings, "
+    "with evidence from both sides, for a compliance officer to review."
+)
+
+
+def is_compliance_question(question: str) -> bool:
+    """True if the question asks for a verdict on the asker's own compliance."""
+    clean = normalise(question)
+    return any(pattern.search(clean) for pattern in _QUESTION_PATTERNS)
+
+
+def compliance_refusal() -> AnswerDraft:
+    """The answer to a compliance-verdict question: guidance, no verdict, no claims."""
+    return AnswerDraft(
+        abstained=True,
+        abstention_reason=COMPLIANCE_QUESTION,
+        short_answer=REFUSAL_TEXT,
+        limitations=["The system never gives a verdict on an institution's compliance."],
+        follow_up_required=True,
+    )

@@ -180,3 +180,50 @@ async def test_provisions_on_low_quality_ocr_pages_are_not_served(
     degraded = KnowledgeCorpusReader(_LowQualityStore(store, row.id))
     assert await degraded.provision(pid, D("2025-08-01")) is None
     assert await degraded.ancestors(pid, D("2025-08-01")) == ()
+
+
+class _UnreadablePagesStore(InMemoryCorpusStore):
+    """The synthetic store, with chosen pages of one version reported as unreadable OCR."""
+
+    def __init__(self, inner: InMemoryCorpusStore, version_id: str, pages: tuple[int, ...]) -> None:
+        self.__dict__.update(inner.__dict__)
+        self._degraded = version_id
+        self._pages = pages
+
+    async def list_versions(self, instrument_id: str | None = None):  # type: ignore[no-untyped-def]
+        rows = await super().list_versions(instrument_id)
+        return [
+            r.model_copy(update={"low_quality_pages": self._pages}) if r.id == self._degraded else r
+            for r in rows
+        ]
+
+
+async def test_cross_reference_targets_are_resolved_on_the_as_of_date(
+    store: InMemoryCorpusStore,
+) -> None:
+    """M2 review RAG S3: a target resolved at ingest is reported as resolved only if something
+    citable applies on the as-of date, and then as the provision that applies."""
+    reader = KnowledgeCorpusReader(store)
+    kyc_61 = await _pid(store, "syn-kyc@2024", "s.6 > 6.1")
+    act_s8 = await _pid(store, "syn-act@2024", "Part III > s.8")
+    (ref,) = await reader.cross_references(kyc_61, D("2025-03-01"))
+    assert (ref.resolved, ref.to_provision_id) == (True, act_s8)
+
+    target = await store.get_provision(act_s8)
+    assert target is not None and target.page_start is not None
+    unreadable = _UnreadablePagesStore(store, target.version_id, (target.page_start,))
+    (ref,) = await KnowledgeCorpusReader(unreadable).cross_references(kyc_61, D("2025-03-01"))
+    assert (ref.resolved, ref.to_provision_id) == (False, None)  # nothing citable there
+
+
+async def test_cross_reference_to_an_amended_provision_leads_to_the_amending_text(
+    store: InMemoryCorpusStore,
+) -> None:
+    reader = KnowledgeCorpusReader(store)
+    notice = await _pid(store, "syn-notice-01@2025", "s.1 > 1.1")
+    kyc_62 = await _pid(store, "syn-kyc@2025", "s.6 > 6.2")
+    applies = await reader.provision(kyc_62, D("2026-01-01"))
+    assert applies is not None and applies.provision_id != kyc_62  # amended by the notice
+    refs = await reader.cross_references(notice, D("2026-01-01"))
+    to_kyc = next(r for r in refs if r.raw_text.startswith("Paragraph 6.2"))
+    assert (to_kyc.resolved, to_kyc.to_provision_id) == (True, applies.provision_id)

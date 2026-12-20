@@ -10,6 +10,9 @@ from financial_docs_copilot.domain._base import DomainModel
 from financial_docs_copilot.domain.provenance import Provenance
 
 EvidenceVerification = Literal["unverified", "verified", "removed"]
+ClaimKind = Literal["regulatory_text", "interpretation"]
+AnswerStatus = Literal["answered", "abstained", "conflict"]
+ConflictSource = Literal["model", "rule"]
 
 
 class EvidenceItem(DomainModel):
@@ -36,15 +39,51 @@ class Citation(DomainModel):
 
 
 class Claim(DomainModel):
+    """One statement with its citations (RAG_DESIGN §3).
+
+    `kind` says whether the statement restates the regulation's words or interprets them.
+    It defaults to `interpretation`, the more cautious label, so a claim never presents itself
+    as the regulation's own words unless it says so (ADR-022).
+    """
+
     claim_id: str
     statement: str = Field(min_length=1)
     citations: list[Citation] = Field(min_length=1)
+    kind: ClaimKind = "interpretation"
+
+
+class ConflictNote(DomainModel):
+    """Claims from different in-force instruments that appear to require incompatible things.
+
+    Neither side is assumed to prevail: the corpus already serves only the text that applies on
+    the as-of date (supersession and amendments resolved, INV-06), so two in-force instruments
+    that disagree go to a human (RAG_DESIGN §3)."""
+
+    claim_ids: list[str] = Field(min_length=2)
+    instrument_ids: list[str] = Field(min_length=2)
+    reason: str = Field(min_length=1)
+    source: ConflictSource
 
 
 class AnswerDraft(DomainModel):
-    """A drafted answer. Only claims that survive the citation verifier are kept."""
+    """A drafted answer. Only claims that survive the citation verifier are kept.
+
+    The fields after `needs_human_review` were added in M4 (answer contract, RAG_DESIGN §4;
+    ADR-022). They all have defaults, so runs checkpointed before M4 still load.
+    """
 
     claims: list[Claim] = Field(default_factory=list)
     abstained: bool = False
     abstention_reason: str | None = None
     needs_human_review: bool = False
+    short_answer: str | None = None
+    conflicts: list[ConflictNote] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    follow_up_required: bool = False
+
+    @property
+    def status(self) -> AnswerStatus:
+        """Derived, never stored, so it can't disagree with `abstained` and `conflicts`."""
+        if self.abstained:
+            return "abstained"
+        return "conflict" if self.conflicts else "answered"

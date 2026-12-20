@@ -98,11 +98,12 @@ def make_harness(
     clock = FixedClock(datetime(2026, 6, 30, 9, 0, tzinfo=UTC))
     tracer = Tracer(recorder, clock, SequentialIdGenerator("rec"), monotonic=monotonic)
     fixtures = SpyFixtureSource(placeholder_fixtures())
+    corpus = corpus_reader()
     registry = ToolRegistry(
         tool_catalog().values(),
         config,
         tracer=tracer,
-        deps=ToolDeps(fixtures=fixtures, corpus=corpus_reader()),
+        deps=ToolDeps(fixtures=fixtures, corpus=corpus),
         backoff=_no_backoff,
     )
     llm = ScriptedMockLLM(script)
@@ -112,6 +113,7 @@ def make_harness(
         tracer=tracer,
         llm=llm,
         clock=clock,
+        corpus=corpus,
         segregation_of_duties=segregation_of_duties,
     )
     graph = build_graph(deps, checkpointer=InMemorySaver(serde=checkpoint_serializer()))
@@ -128,13 +130,13 @@ def initial_state(
     request: TaskRequest | dict[str, Any], principal: Principal = ANALYST, **extra: Any
 ) -> CaseState:
     kind = request["kind"] if isinstance(request, dict) else request.kind
+    extra.setdefault("as_of", AS_OF)
     return CaseState(
         run_id=RUN_UUID,
         tenant_id=principal.tenant_id,
         principal=principal,
         task_type=kind,
         request=request,
-        as_of=AS_OF,
         **extra,
     )
 

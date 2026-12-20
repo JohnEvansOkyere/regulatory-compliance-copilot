@@ -55,3 +55,31 @@ def decision_language_violations(text: str) -> list[str]:
     """Names of the decision-language rules `text` breaks (empty if none)."""
     clean = normalise(text)
     return [name for name, pattern in _PATTERNS.items() if pattern.search(clean)]
+
+
+# --------------------------------------------------------------- Q&A answers (M4, INV-01)
+# A regulation's own words often say "shall comply with" or "is not in compliance with", so the
+# report patterns above can't be applied to Q&A claims as they are: they would drop faithful
+# restatements of the law. In an answer, a verdict counts when it is about the asker ("you",
+# "we", "your policy", "the institution"), and a "no gaps" statement always counts.
+_ASKER = re.compile(
+    r"\b(you|we|your|our|yours|ours|this\s+institution|the\s+institution|your\s+institution)\b"
+)
+_VERDICT_RULES = (
+    "compliance_verdict",
+    "complies_with",
+    "in_compliance",
+    "meets_requirements",
+    "fully_satisfies",
+    "in_breach",
+)
+
+
+def answer_assertion_violations(text: str) -> list[str]:
+    """Rules a Q&A claim or short answer breaks by asserting the asker's compliance status."""
+    clean = normalise(text)
+    found = [name for name in _VERDICT_RULES if _PATTERNS[name].search(clean)]
+    out = ["compliance_assertion"] if found and _ASKER.search(clean) else []
+    if _PATTERNS["no_gaps"].search(clean):
+        out.append("no_gaps")
+    return out

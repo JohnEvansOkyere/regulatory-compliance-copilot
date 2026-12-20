@@ -1,45 +1,57 @@
-"""Deterministic citation verification (INV-04, INV-05, INV-08).
+"""Deterministic citation verification (INV-04, INV-05, INV-08; RAG_DESIGN §3).
 
 A citation survives only if:
-- its evidence exists and wasn't removed;
-- its quote is an exact substring of the evidence text;
+- its evidence exists, wasn't removed, and was gathered by a tool in this run (it is in the
+  evidence list; the model can't add evidence);
+- its evidence is **current**: the caller re-read the provision on the run's as-of date and got
+  the same provision, version and text (`current_ids`). Evidence carried over from an earlier
+  turn asked about another date, or whose provision has since been amended, fails here;
+- its quote appears in the evidence text, ignoring only differences in whitespace (a PDF line
+  break inside a quoted sentence). Case, punctuation and every word must match exactly;
 - the quote is substantial (at least `MIN_QUOTE_WORDS` words and `MIN_QUOTE_CHARS` characters),
   so a fragment like "the" or "years" can't stand behind an invented statement.
 
-A claim survives only with at least one surviving citation, and only if every quantity it states
-(a duration like "six years", a percentage, a cedi amount) appears in one of its surviving
-quotes. If nothing survives, or the model itself abstained, the answer abstains with no claims.
+A claim survives only with at least one surviving citation, only if every quantity it states (a
+duration like "six years", a percentage, a cedi amount) appears in one of its surviving quotes,
+and only if it doesn't assert the asker's compliance status (INV-01). If nothing survives, or the
+model itself abstained, the answer abstains with no claims.
 
-Surviving citations get `quote_start`/`quote_end`: character offsets of the quote within the
-evidence text (INV-05).
+Surviving citations get `quote_start`/`quote_end`: offsets of the quote within the evidence
+text, mapped back from the whitespace-normalised match so they slice the original text exactly
+(INV-05).
 
-Limits: whether a quote *supports* a statement beyond its quantities is not decided here. M4
-adds an entailment check, and in-force checks against the resolved version. In M1, evidence
-comes only from tools that already filter by the run's as-of date.
+The short answer, if any, is held to the same quantity and assertion rules against the surviving
+quotes; if it fails, it is removed. Conflicts are then checked among the surviving claims
+(`answer_conflicts`).
+
+Limits: whether a quote *supports* a statement beyond its quantities (entailment) is not decided
+here, and a `regulatory_text` claim isn't checked to be verbatim. Hyphenation across a line break
+("obli-\\ngation") is not undone, so such a quote fails.
 """
 
 from __future__ import annotations
 
-import re
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 
 from financial_docs_copilot.domain.evidence import AnswerDraft, Citation, Claim, EvidenceItem
+from financial_docs_copilot.services.answer_conflicts import detect_conflicts
+from financial_docs_copilot.services.decision_language import answer_assertion_violations
+from financial_docs_copilot.services.quantities import quantities, squash
 
 NO_VERIFIABLE_CITATIONS = "no_verifiable_citations"
 MIN_QUOTE_WORDS = 3
 MIN_QUOTE_CHARS = 12
 
-_NUMBER = (
-    r"(?:\d+(?:[.,]\d+)*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-    r"fifteen|twenty|thirty|forty|forty-eight|fifty|sixty|seventy-two|ninety|hundred)"
-)
-_QUANTITY = re.compile(
-    rf"\b{_NUMBER}[\s-]*(?:years?|months?|weeks?|days?|hours?|minutes?|%|percent|per\s+cent)"
-    rf"|(?:ghs|gh¢|¢)\s*\d[\d,.]*"
-    rf"|\b\d[\d,.]*\s*(?:cedis?|ghs)\b",
-    re.IGNORECASE,
-)
+__all__ = [
+    "MIN_QUOTE_CHARS",
+    "MIN_QUOTE_WORDS",
+    "NO_VERIFIABLE_CITATIONS",
+    "VerificationResult",
+    "locate_quote",
+    "quantities",
+    "verify_citations",
+]
 
 
 @dataclass(frozen=True)
@@ -47,33 +59,68 @@ class VerificationResult:
     answer: AnswerDraft
     evidence: list[EvidenceItem]
     removed_claim_ids: list[str]
+    stale_evidence_ids: list[str]
 
 
-def _squash(text: str) -> str:
-    return " ".join(text.lower().replace("-", " ").split())
+def _collapse(text: str) -> tuple[str, list[int]]:
+    """`text` with every whitespace run as one space, and for each kept character its index in
+    `text`. Leading and trailing whitespace is dropped."""
+    out: list[str] = []
+    index: list[int] = []
+    pending_space = False
+    for i, ch in enumerate(text):
+        if ch.isspace():
+            pending_space = bool(out)
+            continue
+        if pending_space:
+            out.append(" ")
+            index.append(i - 1)
+            pending_space = False
+        out.append(ch)
+        index.append(i)
+    return "".join(out), index
 
 
-def quantities(text: str) -> set[str]:
-    """Durations, percentages and cedi amounts stated in `text`, normalised."""
-    return {_squash(m.group(0)) for m in _QUANTITY.finditer(text)}
+def locate_quote(quote: str, text: str) -> tuple[int, int] | None:
+    """Where `quote` sits in `text`, ignoring whitespace differences only: the start offset of
+    its first character and the end offset just past its last, in `text`'s own indexing."""
+    needle = " ".join(quote.split())
+    if not needle:
+        return None
+    haystack, index = _collapse(text)
+    start = haystack.find(needle)
+    if start < 0:
+        return None
+    return index[start], index[start + len(needle) - 1] + 1
 
 
 def _substantial(quote: str) -> bool:
     return len(quote.split()) >= MIN_QUOTE_WORDS and len(quote.strip()) >= MIN_QUOTE_CHARS
 
 
-def _verify(citation: Citation, item: EvidenceItem | None) -> Citation | None:
-    if item is None or item.verification == "removed" or not _substantial(citation.quote):
+def _verify(citation: Citation, item: EvidenceItem | None, current: bool) -> Citation | None:
+    if item is None or item.verification == "removed" or not current:
         return None
-    start = item.text.find(citation.quote)
-    if start < 0:
+    if not _substantial(citation.quote):
         return None
-    return citation.model_copy(
-        update={"quote_start": start, "quote_end": start + len(citation.quote)}
-    )
+    span = locate_quote(citation.quote, item.text)
+    if span is None:
+        return None
+    return citation.model_copy(update={"quote_start": span[0], "quote_end": span[1]})
 
 
-def verify_citations(answer: AnswerDraft, evidence: Sequence[EvidenceItem]) -> VerificationResult:
+def _supported(text: str, quoted: str) -> bool:
+    """Every quantity in `text` appears in `quoted`, and `text` asserts no compliance status."""
+    if answer_assertion_violations(text):
+        return False
+    return all(q in quoted for q in quantities(text))
+
+
+def verify_citations(
+    answer: AnswerDraft, evidence: Sequence[EvidenceItem], *, current_ids: Set[str]
+) -> VerificationResult:
+    """Keep only verifiable claims. `current_ids` are the evidence IDs the caller re-read on the
+    as-of date and found unchanged; there is no default, so a caller can't skip the check."""
     by_id = {item.evidence_id: item for item in evidence}
     kept_claims: list[Claim] = []
     removed: list[str] = []
@@ -86,11 +133,17 @@ def verify_citations(answer: AnswerDraft, evidence: Sequence[EvidenceItem]) -> V
         citations = [
             checked
             for citation in claim.citations
-            if (checked := _verify(citation, by_id.get(citation.evidence_id))) is not None
+            if (
+                checked := _verify(
+                    citation,
+                    by_id.get(citation.evidence_id),
+                    citation.evidence_id in current_ids,
+                )
+            )
+            is not None
         ]
-        quoted = _squash(" ".join(c.quote for c in citations))
-        unsupported = {q for q in quantities(claim.statement) if q not in quoted}
-        if citations and not unsupported:
+        quoted = squash(" ".join(c.quote for c in citations))
+        if citations and _supported(claim.statement, quoted):
             kept_claims.append(claim.model_copy(update={"citations": citations}))
             cited.update(citation.evidence_id for citation in citations)
         else:
@@ -100,13 +153,35 @@ def verify_citations(answer: AnswerDraft, evidence: Sequence[EvidenceItem]) -> V
         item.model_copy(update={"verification": "verified"}) if item.evidence_id in cited else item
         for item in evidence
     ]
+    stale = sorted(
+        {
+            c.evidence_id
+            for claim in answer.claims
+            for c in claim.citations
+            if c.evidence_id in by_id and c.evidence_id not in current_ids
+        }
+    )
     abstained = answer.abstained or not kept_claims
     reason = answer.abstention_reason
     if abstained and reason is None:
         reason = NO_VERIFIABLE_CITATIONS
+    all_quoted = squash(" ".join(c.quote for claim in kept_claims for c in claim.citations))
+    short = answer.short_answer
+    if short is not None and not _supported(short, all_quoted):
+        short = None
+    conflicts = [] if abstained else detect_conflicts(kept_claims, by_id, answer.conflicts)
     verified = answer.model_copy(
-        update={"claims": kept_claims, "abstained": abstained, "abstention_reason": reason}
+        update={
+            "claims": kept_claims,
+            "abstained": abstained,
+            "abstention_reason": reason,
+            "short_answer": short,
+            "conflicts": conflicts,
+        }
     )
     return VerificationResult(
-        answer=verified, evidence=verified_evidence, removed_claim_ids=removed
+        answer=verified,
+        evidence=verified_evidence,
+        removed_claim_ids=removed,
+        stale_evidence_ids=stale,
     )

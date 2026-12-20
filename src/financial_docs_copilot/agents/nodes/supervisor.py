@@ -20,6 +20,10 @@ from financial_docs_copilot.agents.state import (
 )
 from financial_docs_copilot.agents.tools.schemas import ClassifyIntentResult
 from financial_docs_copilot.domain.evidence import AnswerDraft
+from financial_docs_copilot.services.compliance_guard import (
+    compliance_refusal,
+    is_compliance_question,
+)
 
 AGENT = "supervisor"
 
@@ -60,6 +64,9 @@ async def supervisor(state: CaseState, deps: AgentDeps) -> Update:
     plan = list(state.plan)
     if not plan:
         if isinstance(state.request, QARequest):
+            if is_compliance_question(state.request.question):
+                # INV-01, M4-AT7: no verdict, no retrieval, no model call; guidance instead.
+                return kit.finish(status="abstained", answer=compliance_refusal())
             intent = await kit.tool(
                 "classify_intent", {"text": state.request.question}, ClassifyIntentResult
             )

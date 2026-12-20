@@ -267,6 +267,7 @@ async def open_runtime(
             tracer=tracer,
             llm=llm or _llm(settings, manifest_ids),
             clock=clock,
+            corpus=corpus.reader,
             segregation_of_duties=settings.segregation_of_duties,
         )
         runner = Runner(
