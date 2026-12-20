@@ -126,6 +126,10 @@ class ApiClient:
     def get_run(self, run_id: str) -> ApiResult:
         return self._send("GET", f"/api/v1/runs/{_seg(run_id)}")
 
+    def get_answer(self, run_id: str) -> ApiResult:
+        """A Q&A run's answer and the regulation passages it used (dev-only endpoint)."""
+        return self._send("GET", f"/api/v1/runs/{_seg(run_id)}/answer")
+
     def list_approvals(self, status: str | None = None) -> ApiResult:
         return self._send("GET", "/api/v1/approvals", params={"status": status})
 
