@@ -4,7 +4,8 @@ Every later endpoint and agent tool gets a `Principal` and scopes data access by
 Two modes:
 - `dev_tokens`: static bearer tokens for fixture tenants. Only in development/test; the Settings
   validator enforces that, and `get_principal` checks again in case validation was bypassed.
-- `oidc`: a documented seam, not implemented yet (raises `NotImplementedError`, so it fails closed).
+- `oidc`: access tokens from an OpenID Connect provider, checked by the app's `TokenVerifier`
+  (ADR-024). A dev token is never accepted in this mode.
 """
 
 from __future__ import annotations
@@ -14,12 +15,22 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 import structlog
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from financial_docs_copilot.core.config import DEV_TOKEN_ENVS, AuthMode, Settings, get_settings
-from financial_docs_copilot.core.errors import Forbidden, Unauthenticated
+from financial_docs_copilot.core.errors import (
+    DependencyUnavailable,
+    Forbidden,
+    Unauthenticated,
+)
 from financial_docs_copilot.domain.access import Principal, Role
+from financial_docs_copilot.ports.identity import (
+    IdentityProviderUnavailable,
+    InvalidToken,
+    NoAccessGranted,
+    TokenVerifier,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -35,7 +46,7 @@ DEV_TOKENS: dict[str, Principal] = {
     for role in Role
 }
 
-_bearer = HTTPBearer(auto_error=False, description="Bearer token (dev tokens in development/test)")
+_bearer = HTTPBearer(auto_error=False, description="Bearer access token")
 
 
 def _lookup_dev_token(token: str) -> Principal | None:
@@ -47,7 +58,24 @@ def _lookup_dev_token(token: str) -> Principal | None:
     return found
 
 
+async def _verify_oidc(verifier: TokenVerifier | None, token: str) -> Principal:
+    if verifier is None:  # misconfigured app: nobody gets in
+        log.error("oidc_verifier_missing")
+        raise DependencyUnavailable()
+    try:
+        return await verifier.verify(token)
+    except InvalidToken as exc:
+        log.info("authn_failed", reason=exc.reason)
+        raise Unauthenticated() from None
+    except NoAccessGranted as exc:
+        log.info("authz_denied", reason=exc.reason)
+        raise Forbidden() from None
+    except IdentityProviderUnavailable:
+        raise DependencyUnavailable() from None
+
+
 async def get_principal(
+    request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> Principal:
@@ -56,8 +84,7 @@ async def get_principal(
         raise Unauthenticated()
 
     if settings.auth_mode is AuthMode.OIDC:
-        msg = "OIDC authentication is a documented seam and is not implemented yet."
-        raise NotImplementedError(msg)
+        return await _verify_oidc(request.app.state.token_verifier, credentials.credentials)
 
     if settings.app_env not in DEV_TOKEN_ENVS:
         log.error("dev_tokens_refused", app_env=settings.app_env.value)

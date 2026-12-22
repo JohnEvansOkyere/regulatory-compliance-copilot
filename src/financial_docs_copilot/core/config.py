@@ -36,6 +36,7 @@ class LogFormat(StrEnum):
 
 class StorageBackend(StrEnum):
     LOCAL = "local"
+    S3 = "s3"
 
 
 class AuthMode(StrEnum):
@@ -101,10 +102,18 @@ class Settings(BaseSettings):
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
     storage_backend: StorageBackend = StorageBackend.LOCAL
     storage_root: Path = Path("./var/storage")
+    # STORAGE_BACKEND=s3. Credentials come from the AWS environment (IAM role), never from here.
+    s3_bucket: str = ""
+    s3_region: str = ""  # empty = the AWS environment's default region
 
     # Auth
     auth_mode: AuthMode = AuthMode.DEV_TOKENS
     segregation_of_duties: bool = True
+    # AUTH_MODE=oidc (ADR-024): the identity provider and the claims that carry tenant and role
+    oidc_issuer: str = ""
+    oidc_audience: str = ""
+    oidc_tenant_claim: str = "tenant_id"
+    oidc_role_claim: str = "role"
 
     # Providers (offline/mock by default, ADR-002)
     llm_provider: LLMProvider = LLMProvider.MOCK
@@ -173,6 +182,29 @@ class Settings(BaseSettings):
         if not self.segregation_of_duties and self.app_env not in DEV_TOKEN_ENVS:
             allowed = ", ".join(sorted(DEV_TOKEN_ENVS))
             msg = f"SEGREGATION_OF_DUTIES=false is only allowed when APP_ENV is one of: {allowed}"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _selected_backends_are_configured(self) -> Self:
+        if self.auth_mode is AuthMode.OIDC:
+            if not self.oidc_issuer.startswith("https://"):
+                msg = "AUTH_MODE=oidc needs OIDC_ISSUER to be an https:// URL"
+                raise ValueError(msg)
+            if not (self.oidc_audience and self.oidc_tenant_claim and self.oidc_role_claim):
+                msg = "AUTH_MODE=oidc needs OIDC_AUDIENCE, OIDC_TENANT_CLAIM and OIDC_ROLE_CLAIM"
+                raise ValueError(msg)
+        if self.storage_backend is StorageBackend.S3 and not self.s3_bucket:
+            msg = "STORAGE_BACKEND=s3 needs S3_BUCKET"
+            raise ValueError(msg)
+        # Cloud storage means a shared deployment. Without this, forgetting APP_ENV there would
+        # leave the practice logins (published in this repository) switched on (T12).
+        if (
+            self.storage_backend is StorageBackend.S3
+            and self.auth_mode is AuthMode.DEV_TOKENS
+            and self.app_env is not AppEnv.TEST
+        ):
+            msg = "STORAGE_BACKEND=s3 needs real login: set AUTH_MODE=oidc and APP_ENV"
             raise ValueError(msg)
         return self
 

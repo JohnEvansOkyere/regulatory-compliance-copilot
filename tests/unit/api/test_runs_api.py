@@ -221,9 +221,18 @@ def test_tenant_cannot_be_chosen_in_the_body(make_client: Callable[..., TestClie
     assert response.status_code == 422
 
 
+DEMO = {
+    "APP_ENV": "demo",
+    "AUTH_MODE": "oidc",
+    "OIDC_ISSUER": "https://login.examplia.invalid",
+    "OIDC_AUDIENCE": "api",
+}
+
+
 def test_launcher_is_dev_only(settings_factory: Callable[..., Any]) -> None:
     app: FastAPI = create_app(
-        settings_factory(APP_ENV="demo", AUTH_MODE="oidc"), llm=ScriptedMockLLM([])
+        settings_factory(**DEMO),
+        llm=ScriptedMockLLM([]),
     )
 
     async def officer() -> Principal:
@@ -351,7 +360,8 @@ def test_answer_is_tenant_scoped_and_qa_only(make_client: Callable[..., TestClie
 
 def test_answer_is_dev_only(settings_factory: Callable[..., Any]) -> None:
     app: FastAPI = create_app(
-        settings_factory(APP_ENV="demo", AUTH_MODE="oidc"), llm=ScriptedMockLLM([])
+        settings_factory(**DEMO),
+        llm=ScriptedMockLLM([]),
     )
 
     async def viewer() -> Principal:

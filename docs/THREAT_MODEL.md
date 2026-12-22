@@ -33,8 +33,9 @@ credentials and API keys · data flows to LLM providers.
 | T10 | Poisoned corpus (a spoofed "directive" from an untrusted URL) | Spoofing / supply chain | Manifest of allow-listed official domains; hash pinning; admin-only sync; provenance shown in every citation | M2-AT6 |
 | T11 | Approver collusion or self-approval | Elevation | Role checks server-side; segregation of duties between run initiator and approver | M6-AT6 |
 | T12 | Dev auth left on in a shared deployment | Spoofing | Settings validator refuses dev tokens outside dev/test | M0-AT5 |
+| T14 | Forged, stolen-key, expired or wrong-audience access token; algorithm confusion; made-up key IDs flooding the login provider | Spoofing / DoS | RS256/ES256 only, chosen by the published key; issuer, audience and expiry required; tenant and role from signed claims, ambiguous = no access; key refresh rate-limited | `tests/unit/adapters/test_oidc.py` |
 | T13 | Vulnerable dependency | Supply chain (LLM03) | Lockfile; `pip-audit` in CI; minimal dependencies | M9 CI |
 
 ## Before any real pilot (out of scope here)
-OIDC/MFA, KMS-managed keys, network isolation, backup/DR, a formal pentest, a DPIA, retention and deletion schedules, vendor
+MFA enforced at the identity provider, KMS-managed keys, network isolation, backup/DR, a formal pentest, a DPIA, retention and deletion schedules, vendor
 contracts, incident response, and model-risk documentation (model card, limitations, monitoring plan).

@@ -243,6 +243,17 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
   - **AWS** over Google Cloud: documented Claude access from Cape Town, a Ghana financial-services compliance page, and always-on containers suit in-process agent runs. Google Cloud is simpler and cheaper when idle. Nothing is created in the cloud without the owner's explicit go-ahead.
 - **Consequences:** deployment is blocked until OIDC login and an S3 `BlobStorage` adapter exist, and `/health/ready` registers real dependency checks (it has none today). Hosting outside Ghana needs review by a qualified person: the Bank of Ghana CISD 2026 requires approval to move to cloud (para 82(5)) and keys held by the institution (para 83(9)). The app stays portable (INV-16).
 
+## ADR-024 — Deployment prerequisites: OIDC login, S3 originals, real readiness checks
+- **Date:** 2026-12-22 · **Status:** accepted (owner asked to start on the AWS blockers, 2026-12-22)
+- **Context:** ADR-023 listed three things that stop the app running outside development/test: no real login, originals only on local disk, and a readiness endpoint that checked nothing.
+- **Decision:**
+  - **Login.** `ports/identity.TokenVerifier` with a provider-neutral `adapters/auth/oidc.OidcTokenVerifier` (PyJWT). RS256/ES256 only; `iss`, `sub`, `iat`, `exp` and audience required. Tenant and role come from configured claims (`OIDC_TENANT_CLAIM`, `OIDC_ROLE_CLAIM`); a missing, unknown or second role grants nothing. AWS Cognito access tokens have no `aud`, so `client_id` is used only then; Cognito ID tokens are refused. Keys are cached, loaded once for all waiting callers, refreshed at most every 30 s, and usable for 6 h if the provider is down.
+  - **Files.** `STORAGE_BACKEND=s3` (`adapters/storage/s3_blob`, boto3): same content-addressed layout, `If-None-Match: *` so S3 refuses overwrites (INV-14), with a bounded retry when S3 reports a simultaneous upload, hashes re-checked on read. Credentials come only from the AWS environment. Ingestion calls storage off the event loop.
+  - **Readiness.** The app registers a check per configured dependency (`storage`, `database` including "schema at least at the revision this code needs", `login`), run concurrently with a 3 s limit each. One run is shared by all callers and cached for 5 s, because the endpoint needs no login. `storage` proves the bucket is reachable, not that this role can read and write.
+  - Settings refuse a half-configured backend at startup, and refuse S3 with dev tokens, so forgetting `APP_ENV` in the cloud can't leave the published practice logins on (T12).
+  - **Independent security review (2026-12-22):** no bypass or cross-tenant finding; 6 should-fix items (shared key load, cancelled probes, probe floods, simultaneous uploads, outdated schema, forgotten `APP_ENV`) and the nits were fixed with tests before commit. `moto` (dev) simulates S3; tests never reach AWS.
+- **Consequences:** no user has been signed in through a real provider, and no real bucket has been used: both need an AWS account. Cognito access tokens need a pre-token-generation trigger to carry `tenant_id` (part of the Terraform work). The testing screen (`ui/`) still uses dev tokens only.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

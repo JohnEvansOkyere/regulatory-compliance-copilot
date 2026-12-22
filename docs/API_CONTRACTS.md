@@ -1,7 +1,7 @@
 # API contracts (v1, proposed; keep OpenAPI as the source of truth once implemented)
 
 ## Conventions
-- **Auth:** `Authorization: Bearer <token>` → `Principal(tenant_id, user_id, role)`. Dev tokens are allowed only when `APP_ENV` is development/test, and production uses an OIDC seam. Roles: `viewer < analyst < compliance_officer < admin`.
+- **Auth:** `Authorization: Bearer <token>` → `Principal(tenant_id, user_id, role)`. Dev tokens are allowed only when `APP_ENV` is development/test, and every other environment uses OIDC access tokens (ADR-024). A token that can't be trusted → 401; a genuine token without exactly one known role and one tenant → 403; the provider's signing keys unavailable → 503. Roles: `viewer < analyst < compliance_officer < admin`.
 - **Tenancy:** other tenants' resources return **404**. Never reveal that they exist.
 - **Idempotency:** `Idempotency-Key` on all POSTs that create runs or ingest files.
 - **Long-running work** returns `202 {run_id}`. Poll `GET /runs/{id}` or stream `GET /runs/{id}/events` (SSE).
@@ -13,7 +13,7 @@ Codes: `bad_request` 400 (and any other 4xx without a more specific code) · `va
 The HTTP status is always authoritative. New codes may be added without a version bump, so clients must treat an unrecognised `code` by its HTTP status class (4xx: fix the request; 5xx: retry or report). Existing codes are never renamed or removed within `v1`.
 
 ## Health
-`GET /health` (liveness) · `GET /health/ready` (dependency checks, no secrets)
+`GET /health` (liveness) · `GET /health/ready` (dependency checks, no secrets: `storage`, plus `database` and `login` when configured; any failure → 503)
 
 ## Regulatory corpus (knowledge plane)
 - `POST /api/v1/corpus/sync` (admin, `Idempotency-Key` required): ingest or refresh from the manifest → 202 `{job_id, status}`. A replayed key returns the same job with `Idempotent-Replayed: true`; a sync already running → 409 `conflict` with `details.job_id`

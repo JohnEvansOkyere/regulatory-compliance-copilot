@@ -3,12 +3,14 @@ adapters into ports (ADR-000). Used by the app's lifespan and by integration tes
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import structlog
 
+from financial_docs_copilot.adapters.auth.oidc import OidcTokenVerifier
 from financial_docs_copilot.adapters.fixtures.json_fixtures import JsonFixtureSource
 from financial_docs_copilot.adapters.llm.demo_script import (
     DEMO_MANIFEST_KEY,
@@ -34,6 +36,7 @@ from financial_docs_copilot.adapters.retrieval.memory_index import (
     InMemoryRetrievalTraceStore,
 )
 from financial_docs_copilot.adapters.storage.local_blob import LocalBlobStorage
+from financial_docs_copilot.adapters.storage.s3_blob import S3BlobStorage
 from financial_docs_copilot.agents.checkpointing import open_checkpointer
 from financial_docs_copilot.agents.config import AgentsConfig
 from financial_docs_copilot.agents.deps import AgentDeps
@@ -46,16 +49,20 @@ from financial_docs_copilot.agents.tools.stubs import tool_catalog
 from financial_docs_copilot.agents.tracing import Tracer
 from financial_docs_copilot.core.clock import Clock
 from financial_docs_copilot.core.config import (
+    AuthMode,
     CheckpointerKind,
     EmbeddingProvider,
     LLMProvider,
     RerankerProvider,
     Settings,
+    StorageBackend,
 )
 from financial_docs_copilot.core.ids import IdGenerator
 from financial_docs_copilot.domain.retrieval import RetrievalConfig
+from financial_docs_copilot.ports.blob_storage import BlobStorage
 from financial_docs_copilot.ports.corpus_reader import CorpusReader
 from financial_docs_copilot.ports.corpus_store import CorpusStore, SyncAlreadyRunning
+from financial_docs_copilot.ports.identity import TokenVerifier
 from financial_docs_copilot.ports.llm import LLMProvider as LLMPort
 from financial_docs_copilot.ports.retrieval import (
     Embeddings,
@@ -93,6 +100,26 @@ class Runtime:
     runner: Runner
     store: RunStore
     corpus: CorpusRuntime | None = None
+    # What `/health/ready` must check: only dependencies this configuration uses.
+    checks: Mapping[str, Callable[[], Awaitable[bool]]] = field(default_factory=dict)
+
+
+def build_storage(settings: Settings) -> BlobStorage:
+    if settings.storage_backend is StorageBackend.S3:
+        return S3BlobStorage.connect(settings.s3_bucket, settings.s3_region or None)
+    return LocalBlobStorage(settings.storage_root)
+
+
+def build_token_verifier(settings: Settings) -> TokenVerifier | None:
+    """The OIDC verifier, or None with dev tokens (development/test only)."""
+    if settings.auth_mode is not AuthMode.OIDC:
+        return None
+    return OidcTokenVerifier(
+        issuer=settings.oidc_issuer,
+        audience=settings.oidc_audience,
+        tenant_claim=settings.oidc_tenant_claim,
+        role_claim=settings.oidc_role_claim,
+    )
 
 
 async def open_corpus(
@@ -102,6 +129,7 @@ async def open_corpus(
     clock: Clock,
     ids: IdGenerator,
     audit: RunRecorder | None,
+    storage: BlobStorage | None = None,
 ) -> CorpusRuntime:
     """Knowledge store (Postgres with CHECKPOINTER=postgres, else memory), blob storage,
     parsers and the sync service."""
@@ -133,7 +161,7 @@ async def open_corpus(
     strategy = RetrievalConfig().strategy
     sync = CorpusSync(
         corpus_store,
-        LocalBlobStorage(settings.storage_root),
+        storage or build_storage(settings),
         build_parsers(),
         clock,
         settings.corpus_base_dir,
@@ -236,17 +264,24 @@ async def open_runtime(
     async with AsyncExitStack() as stack:
         url = settings.database_url.get_secret_value()
         store: RunStore
+        storage = build_storage(settings)
+        checks: dict[str, Callable[[], Awaitable[bool]]] = {
+            "storage": lambda: asyncio.to_thread(storage.ready)
+        }
         if settings.checkpointer is CheckpointerKind.POSTGRES:
             sql_store = SqlRunStore.from_url(url)
             stack.push_async_callback(sql_store.aclose)
             store = sql_store
+            checks["database"] = sql_store.ready
         else:
             store = InMemoryRunStore()
         checkpointer = await stack.enter_async_context(
             open_checkpointer(settings.checkpointer.value, url)
         )
 
-        corpus = await open_corpus(settings, stack, clock=clock, ids=ids, audit=store)
+        corpus = await open_corpus(
+            settings, stack, clock=clock, ids=ids, audit=store, storage=storage
+        )
         manifest_ids = _manifest_ids(settings)
         tracer = Tracer(store, clock, ids)
         registry = ToolRegistry(
@@ -281,4 +316,4 @@ async def open_runtime(
         )
         stack.push_async_callback(runner.aclose)
         await runner.recover()
-        yield Runtime(runner=runner, store=store, corpus=corpus)
+        yield Runtime(runner=runner, store=store, corpus=corpus, checks=checks)

@@ -61,3 +61,7 @@ class LocalBlobStorage:
             return self._path(key).is_file()
         except BlobNotFound:
             return False
+
+    def ready(self) -> bool:
+        self._root.mkdir(parents=True, exist_ok=True)
+        return os.access(self._root, os.R_OK | os.W_OK)

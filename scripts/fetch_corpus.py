@@ -18,7 +18,7 @@ import sys
 import yaml
 
 from financial_docs_copilot.adapters.fetch.http_fetcher import HttpxSourceFetcher
-from financial_docs_copilot.adapters.storage.local_blob import LocalBlobStorage
+from financial_docs_copilot.bootstrap import build_storage
 from financial_docs_copilot.core.config import Settings
 from financial_docs_copilot.services.ingestion.fetch import (
     FetchPolicy,
@@ -49,7 +49,7 @@ async def main(only: set[str] | None) -> int:
     try:
         results = await fetch_manifest(
             load_manifest(settings.corpus_manifest_path),
-            LocalBlobStorage(settings.storage_root),
+            build_storage(settings),
             fetcher,
             policy,
             Throttle(policy.min_interval_seconds),

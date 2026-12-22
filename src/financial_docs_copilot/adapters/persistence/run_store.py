@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -104,6 +104,11 @@ def _approval(row: Any) -> ApprovalRequest:
     )
 
 
+# The newest Alembic revision (zero-padded, so text order is version order). A test keeps this
+# equal to the head of alembic/versions.
+REQUIRED_SCHEMA = "0004"
+
+
 class SqlRunStore:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -114,6 +119,13 @@ class SqlRunStore:
 
     async def aclose(self) -> None:
         await self._engine.dispose()
+
+    async def ready(self) -> bool:
+        """The database answers and its schema is at least the one this code needs. A newer schema
+        is fine, so the database can be migrated before the new app version starts."""
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(text("SELECT version_num FROM alembic_version"))).first()
+        return row is not None and str(row[0]) >= REQUIRED_SCHEMA
 
     # ------------------------------------------------------------ recorder
 
