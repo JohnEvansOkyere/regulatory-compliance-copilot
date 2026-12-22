@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 APP := financial_docs_copilot.main:app
 
-.PHONY: help setup setup-embeddings fmt lint typecheck test test-integration test-realcorpus corpus-report check run ui up down migrate eval eval-local graph clean
+.PHONY: help setup setup-embeddings fmt lint typecheck test test-integration test-realcorpus corpus-report check run ui up down migrate eval eval-local graph notebooks notebooks-check clean
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -65,6 +65,14 @@ eval-local: ## Published retrieval eval: local models on a temporary Postgres da
 
 graph: ## Regenerate docs/generated/graph.md from the compiled agent graph
 	uv run python -m financial_docs_copilot.agents.graph
+
+notebooks: ## Open the learning notebooks (one per finished phase) in the browser
+	uv run --group notebooks jupyter lab notebooks
+
+notebooks-check: ## Run every notebook from start to finish on copies; fails if a lesson is no longer true
+	@out=$$(mktemp -d) && ls notebooks/*.ipynb | xargs -P 4 -I{} \
+		uv run --group notebooks jupyter nbconvert --to notebook --execute --log-level ERROR --output-dir $$out {} \
+		&& echo "All notebooks ran cleanly."; status=$$?; rm -rf "$$out"; exit $$status
 
 clean: ## Remove caches (keeps .venv and data)
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov

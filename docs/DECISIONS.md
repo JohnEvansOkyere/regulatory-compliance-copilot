@@ -235,6 +235,14 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
   - Quantity parsing moved to `services/quantities.py` (shared by verifier and conflict rule).
 - **Consequences:** AT1, AT2, AT5, AT7 are covered at service and graph level with the scripted mock; the full ATs need the real research loop (slice 2). Known limits: no entailment check; `regulatory_text` claims aren't checked to be verbatim; a quote hyphenated across a line break fails; the conflict rule misses non-numeric conflicts and doesn't convert units; a question mixing an answerable part with a compliance verdict is refused whole until decomposition lands (slice 2). The verifier's corpus re-reads aren't recorded as tool steps (it's a deterministic node reading public text).
 
+## ADR-023 — Learning notebooks per milestone; AWS as the deployment target
+- **Date:** 2026-12-22 · **Status:** accepted (owner decisions, 2026-12-22)
+- **Context:** the owner wants to run each phase step by step to understand it, and wants a full cloud environment written as code but not launched yet.
+- **Decision:**
+  - **One notebook per finished milestone** in `notebooks/`, running the real code through `bootstrap.open_runtime` in memory on the synthetic corpus, with no `.env`. Each explanation that can be tested has a `check(...)`, so a stale lesson fails `make notebooks-check`. Real-corpus steps print counts only (INV-02). Optional dependency group `notebooks` (jupyterlab, nbconvert, pandas, matplotlib); the app never imports it.
+  - **AWS** over Google Cloud: documented Claude access from Cape Town, a Ghana financial-services compliance page, and always-on containers suit in-process agent runs. Google Cloud is simpler and cheaper when idle. Nothing is created in the cloud without the owner's explicit go-ahead.
+- **Consequences:** deployment is blocked until OIDC login and an S3 `BlobStorage` adapter exist, and `/health/ready` registers real dependency checks (it has none today). Hosting outside Ghana needs review by a qualified person: the Bank of Ghana CISD 2026 requires approval to move to cloud (para 82(5)) and keys held by the institution (para 83(9)). The app stays portable (INV-16).
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

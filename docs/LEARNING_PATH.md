@@ -14,6 +14,8 @@ This doc tells you what to ask at each stage, and how to know you've understood 
 5. **Check yourself:** can you explain the *You've got it when…* points out loud, without notes? If not, ask the agent to explain again, more simply.
 6. **Finish:** type `/close-milestone`, then add one line to the learning log at the bottom.
 
+**Prefer to see it yourself?** Run `make notebooks`: each finished phase has a [notebook](../notebooks/README.md) with these demos.
+
 **Useful phrases any time:**
 - "Explain that like I'm new to this."
 - "Why did you do it this way and not another way?"

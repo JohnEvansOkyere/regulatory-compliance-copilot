@@ -1,7 +1,8 @@
 # Milestones
 
 Each file is a self-contained work package. A milestone is **done** only when every acceptance test (AT) in
-its spec is covered by an automated test that passes (`make check`, plus `make test-integration` / `make eval` where marked).
+its spec is covered by an automated test that passes (`make check`, plus `make test-integration` / `make eval` where marked),
+and it has a learning notebook in [`notebooks/`](../../notebooks/README.md) that passes `make notebooks-check` (ADR-023).
 
 The full six-agent graph exists from **M1**. Every later milestone replaces stubs with real capability, measured by evals.
 
