@@ -286,7 +286,7 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 - **Date:** 2026-12-26 · **Status:** accepted (owner approved spending on the trial, 2026-12-26)
 - **Context:** no real model had been called. In the first run of 47 synthetic questions with `claude-sonnet-5-6`, 2 ended `budget_exceeded`. Both had graded their evidence `sufficient` and crossed 30,000 tokens before drafting: every turn re-sends the conversation, and each turn is counted in full.
 - **Decision:** `evals/live.py` runs synthetic dev questions only, needs an explicit `--max-usd`, refuses a model without a list price, and holds no policy-reading tool. It is not in `make eval` or CI. The research budget goes from 30,000 to 60,000 tokens; the 6 tool iterations and 120 seconds are unchanged. `ClaudeLLM.connect` lets the SDK find its own sign-in when no key is configured.
-- **Consequences:** a question can cost more in the worst case. The budget was tuned on these dev questions, so a rerun on them isn't an independent measurement. Prompt caching could cut the repeated input cost; not done yet.
+- **Consequences:** a question can cost more in the worst case. The budget was tuned on these dev questions, so a rerun on them isn't an independent measurement. That rerun (commit `3ac8574`): no question ran out of budget, 46 of 47 behaved as labelled, 0 hard-gate violations, dearest question about $0.10. Prompt caching could cut the repeated input cost; not done yet.
 
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
