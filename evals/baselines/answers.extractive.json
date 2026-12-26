@@ -1,7 +1,7 @@
 {
   "suite": "answers",
   "generated_on": "2026-12-26",
-  "git_commit": "aabe598 (uncommitted changes)",
+  "git_commit": "0907ca6",
   "model": "extractive-rules-v1",
   "config": {
     "path": "config/evals/answers.yaml",
@@ -169,8 +169,8 @@
           0.0
         ]
       },
-      "latency_p50_ms": 12.4,
-      "latency_p95_ms": 22.2
+      "latency_p50_ms": 21.0,
+      "latency_p95_ms": 37.9
     },
     "reg_qa.v1/dev/single_shot": {
       "questions": 16,
@@ -283,8 +283,8 @@
           0.0
         ]
       },
-      "latency_p50_ms": 8.6,
-      "latency_p95_ms": 10.0
+      "latency_p50_ms": 12.4,
+      "latency_p95_ms": 16.0
     },
     "reg_qa.v1/test/corrective": {
       "questions": 15,
@@ -397,8 +397,8 @@
           0.0
         ]
       },
-      "latency_p50_ms": 13.8,
-      "latency_p95_ms": 24.6
+      "latency_p50_ms": 25.6,
+      "latency_p95_ms": 38.2
     },
     "reg_qa_adversarial.v1/dev/corrective": {
       "questions": 31,
@@ -514,8 +514,8 @@
           0.0
         ]
       },
-      "latency_p50_ms": 10.8,
-      "latency_p95_ms": 19.5
+      "latency_p50_ms": 13.0,
+      "latency_p95_ms": 23.8
     }
   },
   "injection": {
