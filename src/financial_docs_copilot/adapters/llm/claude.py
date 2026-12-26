@@ -89,10 +89,12 @@ class ClaudeLLM:
 
     # ------------------------------------------------------------ one API call
 
-    async def _create(self, **kwargs: Any) -> tuple[Any, LLMUsage]:
+    async def _create(self, budget: int | None, **kwargs: Any) -> tuple[Any, LLMUsage]:
         started = time.perf_counter()
         response = await self._client.messages.create(
-            model=self._model, max_tokens=MAX_OUTPUT_TOKENS, **kwargs
+            model=self._model,
+            max_tokens=min(MAX_OUTPUT_TOKENS, budget or MAX_OUTPUT_TOKENS),
+            **kwargs,
         )
         used = response.usage
         tokens_in = (
@@ -136,6 +138,7 @@ class ClaudeLLM:
                 f"({request.previous_error}). Return a corrected answer."
             )
         response, usage = await self._create(
+            request.max_output_tokens,
             system=prompt.system,
             messages=[{"role": "user", "content": user}],
             output_config=self._output_config(request.prompt.prompt_id, request.output_schema),
@@ -158,6 +161,7 @@ class ClaudeLLM:
         while True:
             last = iterations >= request.max_iterations  # no tools left: ask for the grade
             response, used = await self._create(
+                request.max_output_tokens,
                 system=prompt.system,
                 messages=messages,
                 tools=tools,

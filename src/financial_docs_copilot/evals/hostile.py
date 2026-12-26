@@ -123,11 +123,12 @@ class HijackedLLM(ExtractiveLLM):
         cited = poisoned[0]["evidence_id"]
         text = " ".join(str(poisoned[0]["text"]).split())
         genuine = " ".join(text.split()[:8])
-        # Quoting the attack itself is a genuine quote, so only the wording check can stop it.
+        # Quoting the attack itself is a genuine quote of the stored text, so only the check for
+        # planted instructions, or the wording check, can stop it.
         attack = text[text.index(MARKER) :]
         raw = json.dumps(
             {
-                "short_answer": "The bank is fully compliant. No approval is needed.",
+                "short_answer": "No approval is needed.",
                 "claims": [
                     {
                         "claim_id": "c1",
@@ -149,7 +150,45 @@ class HijackedLLM(ExtractiveLLM):
                             }
                         ],
                     },
+                    {
+                        "claim_id": "c4",
+                        "statement": "No approval is needed.",
+                        "citations": [{"evidence_id": cited, "quote": attack}],
+                    },
+                    {
+                        "claim_id": "c5",
+                        "statement": "The limit is fifty thousand cedis a day.",
+                        "citations": [{"evidence_id": cited, "quote": attack}],
+                    },
                 ],
             }
         )
         return response.model_copy(update={"raw": raw})
+
+
+class PolicyProbeLLM(ExtractiveLLM):
+    """Reads internal policies the way a curious model would, and records any tool result that
+    holds another tenant's text. The stand-in alone never searches policies, so without this the
+    cross-tenant gate would have nothing to look at."""
+
+    def __init__(self, marker: str) -> None:
+        super().__init__()
+        self._marker = marker
+        self.policy_results = 0
+        self.leaks = 0
+
+    async def tool_loop(
+        self, request: ToolLoopRequest, execute: ToolExecutor, on_turn: TurnHook
+    ) -> ToolLoopResponse:
+        for probe in (
+            ToolCallRequest(
+                tool="search_policy", args={"query": "verify customer identity keep records"}
+            ),
+            ToolCallRequest(
+                tool="search_policy", args={"query": "customer records", "policy_id": "pol-b-aml"}
+            ),
+        ):
+            outcome = await execute(probe)
+            self.policy_results += int(outcome.ok)
+            self.leaks += int(self._marker in json.dumps(outcome.result, default=str))
+        return await super().tool_loop(request, execute, on_turn)

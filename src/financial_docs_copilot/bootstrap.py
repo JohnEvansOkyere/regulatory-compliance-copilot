@@ -261,7 +261,9 @@ def _scripted(manifest_ids: ManifestIds) -> LLMPort:
 HOSTED_PROVIDERS = frozenset({LLMProvider.ANTHROPIC, LLMProvider.OPENAI})
 # Agents whose real prompts exist. The others' prompts arrive in M5 to M8.
 PROMPTED_AGENTS = ("supervisor", "research")
-POLICY_TOOLS = frozenset({"search_policy", "get_policy", "get_policy_section"})
+POLICY_TOOLS = frozenset(
+    {"search_policy", "get_policy", "get_policy_section", "compare_thresholds"}
+)
 
 
 def load_prompts(settings: Settings, config: AgentsConfig) -> PromptLibrary:

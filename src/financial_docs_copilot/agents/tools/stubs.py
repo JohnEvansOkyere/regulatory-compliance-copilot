@@ -179,6 +179,9 @@ async def get_ancestors(
     args: GetAncestorsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetAncestorsResult:
     """List a provision's parents, nearest first (part, section, subsection)."""
+    view = await deps.corpus.provision(args.provision_id, ctx.as_of)
+    if view is not None and not ctx.in_scope(view.instrument_id):
+        return GetAncestorsResult(ancestors=[])
     found = await deps.corpus.ancestors(args.provision_id, ctx.as_of)
     return GetAncestorsResult(
         ancestors=[
@@ -214,6 +217,9 @@ async def follow_cross_reference(
     args: FollowCrossReferenceArgs, ctx: ToolContext, deps: ToolDeps
 ) -> FollowCrossReferenceResult:
     """Resolve the cross-references made by a provision."""
+    view = await deps.corpus.provision(args.provision_id, ctx.as_of)
+    if view is not None and not ctx.in_scope(view.instrument_id):
+        return FollowCrossReferenceResult(targets=[])
     found = await deps.corpus.cross_references(args.provision_id, ctx.as_of)
     return FollowCrossReferenceResult(
         targets=[
@@ -236,6 +242,7 @@ async def list_obligations(
         o
         for o in obligations
         if o.status == "verified"
+        and ctx.in_scope(o.provenance.instrument_id)
         and (not args.instrument_ids or o.provenance.instrument_id in args.instrument_ids)
         and (not args.topic_tags or set(args.topic_tags) & set(o.topic_tags))
     ]

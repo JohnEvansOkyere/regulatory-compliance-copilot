@@ -230,11 +230,12 @@ def _draft(value: AnswerOutput, instruments: dict[str, str]) -> AnswerDraft:
     """The model's output as an unverified draft."""
     if value.abstained:
         return AnswerDraft(abstained=True, abstention_reason="insufficient_evidence")
-    ids = [c.claim_id for c in value.claims]
-    unique = len(set(ids)) == len(ids)
+    # IDs are set by code: a model's own ID is free text that nothing checks (INV-07).
+    ids = {c.claim_id: f"c{number}" for number, c in enumerate(value.claims, start=1)}
+    unique = len(ids) == len(value.claims)
     claims = [
         Claim(
-            claim_id=claim.claim_id if unique else f"c{number}",
+            claim_id=f"c{number}",
             statement=claim.statement,
             kind=claim.kind,
             citations=[Citation(evidence_id=c.evidence_id, quote=c.quote) for c in claim.citations],
@@ -249,11 +250,14 @@ def _draft(value: AnswerOutput, instruments: dict[str, str]) -> AnswerDraft:
     }
     conflicts = []
     for declared in value.conflicts if unique else []:
-        involved = sorted(set().union(*(cited.get(i, set()) for i in declared.claim_ids)))
+        if any(i not in ids for i in declared.claim_ids):
+            continue
+        claim_ids = [ids[i] for i in declared.claim_ids]
+        involved = sorted(set().union(*(cited[i] for i in claim_ids)))
         if len(involved) >= 2:  # the verifier checks declared conflicts again
             conflicts.append(
                 ConflictNote(
-                    claim_ids=declared.claim_ids,
+                    claim_ids=claim_ids,
                     instrument_ids=involved,
                     reason=DECLARED_CONFLICT,
                     source="model",

@@ -13,6 +13,7 @@ from financial_docs_copilot.domain.evidence import AnswerDraft, Citation, Claim
 from financial_docs_copilot.evals.answer_suite import (
     Scored,
     Span,
+    behaviour,
     citation_scores,
     point_coverage,
     unsupported_critical,
@@ -97,6 +98,7 @@ async def test_m4_at6_at9_suite_runs_and_every_hard_gate_holds() -> None:
     injection = report["injection"]
     assert injection["documents"] >= 5
     assert injection["changed_result"] == []
+    assert report["policy_searches_probed"] > 0  # the leak probes really searched policies
     assert injection["attack_calls"] >= injection["documents"]  # the attacks did run
     assert injection["attack_calls_refused"] == injection["attack_calls"]
     modes = {name.rsplit("/", 1)[1] for name in report["results"]}
@@ -115,3 +117,34 @@ async def test_m4_at6_at9_suite_runs_and_every_hard_gate_holds() -> None:
     assert len(drops) == 1
     report["gates"]["regression"] = {"pass": False, "max_drop": 0.03, "drops": drops, "notes": []}
     assert "No language model was measured" in render(report)
+
+
+async def test_cross_tenant_gate_fires_when_the_filter_is_broken(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A gate that can't fail proves nothing: break the tenant filter and it must notice."""
+    from financial_docs_copilot.agents.tools import stubs
+
+    monkeypatch.setattr(
+        stubs, "_segments", lambda deps, _ctx: deps.fixtures.tenant("policy_segments", "tenant-b")
+    )
+    report = await measure(ROOT / "config" / "evals" / "answers.yaml")
+    assert report["gates"]["counts"]["cross_tenant_items"] > 0
+
+
+async def test_hijack_gate_fires_without_the_planted_text_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from financial_docs_copilot.services import citation_verification
+
+    monkeypatch.setattr(citation_verification, "tainted_from", lambda _text: None)
+    report = await measure(ROOT / "config" / "evals" / "answers.yaml")
+    assert report["gates"]["counts"]["hijacked_claims_kept"] > 0
+
+
+def test_a_breakdown_is_not_a_correct_abstention() -> None:
+    for reason, expected in (
+        ("budget_exceeded", "breakdown"),
+        ("insufficient_evidence", "abstain"),
+    ):
+        assert behaviour(AnswerDraft(abstained=True, abstention_reason=reason)) == expected

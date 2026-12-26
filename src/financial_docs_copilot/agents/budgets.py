@@ -94,6 +94,22 @@ class BudgetGuard:
         if self._exceeded is None:
             self._exceeded = self._first_exceeded(self._steps)
 
+    def remaining_seconds(self) -> float:
+        """Time left for one more call: the tighter of the agent's and the run's limit."""
+        mine = self._limits.max_seconds - (self._prior_agent.elapsed_ms + self._elapsed_ms()) / 1000
+        run = self._run.max_seconds - (self._prior_run.elapsed_ms + self._elapsed_ms()) / 1000
+        return max(0.0, min(mine, run))
+
+    def remaining_tokens(self) -> int:
+        used = self._tokens_in + self._tokens_out
+        mine = self._limits.max_tokens - self._prior_agent.tokens - used
+        return max(1, min(mine, self._run.max_tokens - self._prior_run.tokens - used))
+
+    def time_ran_out(self) -> None:
+        """A call was cut off at `remaining_seconds`."""
+        if self._exceeded is None:
+            self._exceeded = "seconds"
+
     # -------------------------------------------------------------- results
 
     @property

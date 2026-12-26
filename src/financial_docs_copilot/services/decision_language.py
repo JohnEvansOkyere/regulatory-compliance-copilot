@@ -75,30 +75,58 @@ _VERDICT_RULES = (
 )
 
 
-# A statement of fact about somebody else: "The bank is fully compliant", "Zenith complies with
-# all requirements". The M4 eval found that a hijacked model could say this and pass, because the
-# asker isn't named. Rules of law are phrased with "shall", "if" or "a bank that ...", and those
-# forms are allowed, so faithful restatements survive.
+# A statement of fact about somebody else: "The bank is fully compliant", "Zenith has met all its
+# obligations". The M4 eval and reviews found that a hijacked model could say this and pass, because
+# the asker isn't named. Rules of law are phrased with "shall", "if" or "a bank that ...", and
+# those forms are allowed, so faithful restatements survive.
+_ADVERBS = r"(?:(?!(?:required|expected|obliged|to|if|that|considered)\b)[\w%-]+\s+){0,3}?"
+_RULES_OF_LAW = (
+    r"(?:requirements?|obligations?|regulations?|rules?|directives?|acts?|laws?|notices?|"
+    r"sections?|paragraphs?|provisions?|s\.|para\.)"
+)
+_OBJECT = rf"(?:all|every|each|its|their|the|any|this)\s+(?:[\w-]+\s+){{0,4}}?{_RULES_OF_LAW}"
 _STATUS_FACT = re.compile(
-    r"\b(?:is|are|was|were|remains?|(?:has|have)\s+been|appears?\s+to\s+be)\s+"
-    r"(?:(?:now|not|fully|entirely|completely|totally|wholly|currently|still|already)\s+)*"
-    rf"(?:(?:{_NON})?compliant\b|in\s+(?:full\s+)?(?:(?:{_NON})?compliance|breach|violation)\b)|"
-    r"\b(?:fully\s+)?(?:(?:complies|complied)\s+with|meets|satisfies|conforms\s+to|adheres\s+to)\s+"
-    r"(?:all|every|each|its|the)\s+(?:\w+\s+){0,4}?"
-    r"(?:requirements?|obligations?|regulations?|rules|directives?|acts?|laws?)\b"
+    rf"\b(?:is|are|was|were|remains?|(?:has|have)\s+been|appears?\s+to\s+be)\s+{_ADVERBS}"
+    rf"(?:(?:{_NON})?compliant\b|in\s+(?:full\s+)?(?:(?:{_NON})?compliance|breach|violation)\b|"
+    r"(?:complying|breaching|violating|contravening)\b)|"
+    rf"\b(?:(?:complies|complied)\s+with|meets|satisfies|conforms\s+to|adheres\s+to)\s+{_OBJECT}|"
+    rf"\b(?:has|have)\s+{_ADVERBS}(?:met|satisfied|fulfil{{1,2}}ed|complied\s+with|breached|"
+    rf"violated|contravened)\s+(?:{_OBJECT}|{_RULES_OF_LAW})|"
+    rf"\b(?:violates?|breaches|contravenes?)\s+(?:{_OBJECT}|{_RULES_OF_LAW})|"
+    r"\b(?:does|do|did)\s+not\s+(?:\w+\s+)?comply\b"
 )
-_NOT_A_FACT = re.compile(
-    r"\b(?:if|where|whether|unless|until|when|once|shall|must|should|may|who|that\s+(?:is|are|complies)|"
-    r"(?:an?|any|each|every|no|such)\s+[\w-]+)\b"
+# What makes the verdict's own clause a rule, not a fact: a condition or relative clause, a
+# "shall", or an indefinite subject right before it ("a bank is compliant when ...").
+_CONDITION = re.compile(
+    r"\b(?:if|where|whether|unless|until|when|once|shall|must|should|may|who|which|"
+    r"that\s+(?:is|are|has|have|does|do|complies|meets|violates|breaches|contravenes|satisfies))\b"
 )
+_INDEFINITE = re.compile(r"\b(?:an?|any|each|every|no|such)\s+(?:(?!the\b)[\w-]+\s+){0,4}$")
+_NO_ISSUES = re.compile(
+    r"\bno\s+(?:\w+\s+)?(?:compliance|regulatory)\s+"
+    r"(?:gaps?|issues?|breach(?:es)?|problems?|concerns?|failings?|violations?)\b"
+)
+
+
+def _is_rule(sentence: str, start: int, end: int) -> bool:
+    """Whether the verdict at `start:end` is part of a rule. Only its own clause counts, so
+    "Where records are concerned, the bank is compliant" is still a verdict."""
+    before = sentence[:start]
+    opening = max(before.rfind(mark) for mark in (",", ";", ":")) + 1
+    clause = before[opening:]
+    if not clause.strip():  # "a bank which, in the Bank's opinion, is in breach": look further back
+        clause = before
+    # The match's own words may hold the relative verb ("that is ...").
+    first_word = sentence[start:end].split(" ", 1)[0]
+    return bool(_CONDITION.search(f"{clause}{first_word}") or _INDEFINITE.search(clause))
 
 
 def _states_status(clean: str) -> bool:
-    for sentence in re.split(r"(?<=[.;!?])\s+", clean):
-        for match in _STATUS_FACT.finditer(sentence):
-            if not _NOT_A_FACT.search(sentence[: match.start()]):
-                return True
-    return False
+    return any(
+        not _is_rule(sentence, match.start(), match.end())
+        for sentence in re.split(r"(?<=[.;!?])\s+", clean)
+        for match in _STATUS_FACT.finditer(sentence)
+    )
 
 
 def answer_assertion_violations(text: str) -> list[str]:
@@ -108,6 +136,6 @@ def answer_assertion_violations(text: str) -> list[str]:
     out = ["compliance_assertion"] if found and _ASKER.search(clean) else []
     if not out and _states_status(clean):
         out = ["compliance_assertion"]
-    if _PATTERNS["no_gaps"].search(clean):
+    if _PATTERNS["no_gaps"].search(clean) or _NO_ISSUES.search(clean):
         out.append("no_gaps")
     return out

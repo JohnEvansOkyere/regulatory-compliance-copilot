@@ -153,6 +153,8 @@ def _contract(asked: Asked, view: RunView) -> AnswerContract:
                     char_end=p.char_start + c.quote_end,
                 )
             )
+        if not citations:
+            continue  # never show a claim without a verified citation (INV-08)
         claims.append(
             ClaimOut(
                 claim_id=claim.claim_id, text=claim.statement, kind=claim.kind, citations=citations
@@ -229,9 +231,16 @@ async def ask(
         raise IdempotencyConflict() from None
     replayed = {} if asked.created else {"Idempotent-Replayed": "true"}
 
-    if not stream:
-        response.headers.update(replayed)
-        return _contract(asked, await service.finish(principal, asked))
+    # A run this process can't follow (a replay after a restart, or on another copy of the app)
+    # is answered only if it has finished; before that it is a 409, streamed or not.
+    if not stream or not runner.events.has_history(asked.run_id):
+        try:
+            view = await service.finish(principal, asked)
+        except ConversationBusy:
+            raise Conflict("This question is still being answered. Try again shortly.") from None
+        if not stream:
+            response.headers.update(replayed)
+            return _contract(asked, view)
 
     async def events() -> AsyncIterator[str]:
         if runner.events.has_history(asked.run_id):

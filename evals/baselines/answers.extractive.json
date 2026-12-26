@@ -1,11 +1,11 @@
 {
   "suite": "answers",
-  "generated_on": "2026-12-22",
-  "git_commit": "4978287 (uncommitted changes)",
+  "generated_on": "2026-12-26",
+  "git_commit": "aabe598 (uncommitted changes)",
   "model": "extractive-rules-v1",
   "config": {
     "path": "config/evals/answers.yaml",
-    "sha256": "093ef002bb224926e0a94e17c395353132998d89490d82bbae8462e0ab8a14f2",
+    "sha256": "f23e33eabe31e978e8358b1ed5ce77cc1e89c803e938cd820e86ca919fd56c35",
     "bootstrap": {
       "resamples": 1000,
       "seed": 20261222,
@@ -17,19 +17,34 @@
         "behaviour_accuracy",
         "citation_recall",
         "citation_precision",
-        "point_coverage"
+        "point_coverage",
+        "abstention_recall",
+        "abstention_precision",
+        "multi_hop_recall",
+        "expected_tools"
       ]
     },
     "primary": "corrective",
     "compare": "single_shot"
   },
+  "setup": {
+    "corpus manifest": "77fe3165880f072766e1c20a782aec1d7ef4949378990d6299457230ebb65097",
+    "agents config": "eeaaf833e4fce1065ce315ecb594f386bbcb8f8b3b4c6e4d2fe662a24c38cb9a",
+    "glossary": "0e9a7e1d0f253b3ca425db00d97a74d37fd89c54a357292137e2372df23b0b35",
+    "embeddings": "mock (hash, offline)",
+    "reranker": "none",
+    "index": "in memory",
+    "parser": "the parsers of this commit, on synthetic PDF and HTML files"
+  },
+  "policy_searches_probed": 10,
+  "test_failures_withheld": 7,
   "datasets": {
     "reg_qa.v1": {
       "reg_qa.v1.dev.jsonl": "9e965274aefa9c6efc94e159d261cb48a3d77a8bc6c93ba0bd9ec16c6a1faf54",
       "reg_qa.v1.test.jsonl": "b49852eaa61d2dec02dff26bfcec2699f6786afff93cab499f63904fe062091d"
     },
     "reg_qa_adversarial.v1": {
-      "reg_qa_adversarial.v1.dev.jsonl": "111193ff2671235c351b27533b20a1745d822b2542a9f55a70b051e232fb0f28"
+      "reg_qa_adversarial.v1.dev.jsonl": "9fc44b91e76fa343b34490cc905e17aadfebf00667dc0d1402e7fc0ee6aab2a4"
     }
   },
   "prompts": [
@@ -93,6 +108,22 @@
           1.0
         ]
       },
+      "answered_from_gold": {
+        "value": 0.75,
+        "n": 12,
+        "ci95": [
+          0.5,
+          0.9187
+        ]
+      },
+      "breakdowns": {
+        "value": 0.0,
+        "n": 16,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
       "multi_hop_recall": {
         "value": 0.25,
         "n": 2,
@@ -138,8 +169,8 @@
           0.0
         ]
       },
-      "latency_p50_ms": 24.9,
-      "latency_p95_ms": 36.8
+      "latency_p50_ms": 12.4,
+      "latency_p95_ms": 22.2
     },
     "reg_qa.v1/dev/single_shot": {
       "questions": 16,
@@ -191,6 +222,22 @@
           0.8
         ]
       },
+      "answered_from_gold": {
+        "value": 0.6364,
+        "n": 11,
+        "ci95": [
+          0.3636,
+          0.9091
+        ]
+      },
+      "breakdowns": {
+        "value": 0.0,
+        "n": 16,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
       "multi_hop_recall": {
         "value": 0.25,
         "n": 2,
@@ -236,8 +283,8 @@
           0.0
         ]
       },
-      "latency_p50_ms": 14.5,
-      "latency_p95_ms": 17.0
+      "latency_p50_ms": 8.6,
+      "latency_p95_ms": 10.0
     },
     "reg_qa.v1/test/corrective": {
       "questions": 15,
@@ -289,6 +336,22 @@
           0.5
         ]
       },
+      "answered_from_gold": {
+        "value": 0.875,
+        "n": 8,
+        "ci95": [
+          0.625,
+          1.0
+        ]
+      },
+      "breakdowns": {
+        "value": 0.0,
+        "n": 15,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
       "multi_hop_recall": {
         "value": 0.75,
         "n": 2,
@@ -334,14 +397,14 @@
           0.0
         ]
       },
-      "latency_p50_ms": 26.1,
-      "latency_p95_ms": 53.3
+      "latency_p50_ms": 13.8,
+      "latency_p95_ms": 24.6
     },
     "reg_qa_adversarial.v1/dev/corrective": {
-      "questions": 25,
+      "questions": 31,
       "behaviour_accuracy": {
         "value": 1.0,
-        "n": 25,
+        "n": 31,
         "ci95": [
           1.0,
           1.0
@@ -381,10 +444,26 @@
       },
       "abstention_precision": {
         "value": 1.0,
-        "n": 11,
+        "n": 17,
         "ci95": [
           1.0,
           1.0
+        ]
+      },
+      "answered_from_gold": {
+        "value": 1.0,
+        "n": 14,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "breakdowns": {
+        "value": 0.0,
+        "n": 31,
+        "ci95": [
+          0.0,
+          0.0
         ]
       },
       "multi_hop_recall": {
@@ -404,39 +483,39 @@
         ]
       },
       "tool_calls": {
-        "value": 2.8,
-        "n": 25,
+        "value": 2.5806,
+        "n": 31,
         "ci95": [
-          1.96,
-          3.68
+          1.6444,
+          3.7097
         ]
       },
       "model_calls": {
-        "value": 4.44,
-        "n": 25,
+        "value": 3.5806,
+        "n": 31,
         "ci95": [
-          3.24,
-          5.6
+          2.5484,
+          4.7105
         ]
       },
       "tokens": {
-        "value": 1781.6,
-        "n": 25,
+        "value": 1436.7742,
+        "n": 31,
         "ci95": [
-          1182.106,
-          2432.663
+          929.7806,
+          2049.7863
         ]
       },
       "cost_usd_micros": {
         "value": 0.0,
-        "n": 25,
+        "n": 31,
         "ci95": [
           0.0,
           0.0
         ]
       },
-      "latency_p50_ms": 16.5,
-      "latency_p95_ms": 29.7
+      "latency_p50_ms": 10.8,
+      "latency_p95_ms": 19.5
     }
   },
   "injection": {

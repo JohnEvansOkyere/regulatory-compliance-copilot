@@ -23,6 +23,7 @@ from financial_docs_copilot.core.ids import IdGenerator
 from financial_docs_copilot.domain.access import Principal
 from financial_docs_copilot.domain.conversations import Conversation, ConversationTurn
 from financial_docs_copilot.domain.evidence import AnswerDraft
+from financial_docs_copilot.domain.runs import TERMINAL_RUN_STATUSES
 from financial_docs_copilot.ports.conversation_store import ConversationStore, TurnConflict
 
 RUN_FAILED = "run_failed"
@@ -59,7 +60,10 @@ def answer_text(answer: AnswerDraft) -> str:
 
 def final_answer(view: RunView) -> AnswerDraft:
     """A finished run's answer. A failed run reads as "no answer", never as a partial one: its
-    draft may not have been verified."""
+    draft may not have been verified. A run that is still going has no answer yet, whatever its
+    checkpoint holds (INV-08)."""
+    if view.run.status not in TERMINAL_RUN_STATUSES:
+        raise ConversationBusy
     if view.run.status == "failed" or view.state is None or view.state.answer is None:
         return AnswerDraft(
             abstained=True,
@@ -148,12 +152,10 @@ class ConversationService:
         return Asked(turn=turn, run_id=run.run_id, created=True)
 
     async def finish(self, principal: Principal, asked: Asked) -> RunView:
-        """Wait for the run and keep its answer with the turn."""
+        """Wait for the run and keep its answer with the turn. Raises `ConversationBusy` if the
+        run belongs to another process and hasn't finished."""
         view = await self._runner.wait(principal, asked.run_id)
-        if view.run.status != "running":
-            await self._store.set_answer(
-                principal.tenant_id, asked.turn.turn_id, final_answer(view)
-            )
+        await self._store.set_answer(principal.tenant_id, asked.turn.turn_id, final_answer(view))
         return view
 
     async def _history(self, principal: Principal, turns: Sequence[ConversationTurn]) -> list[Turn]:
@@ -181,8 +183,6 @@ class ConversationService:
             view = await self._runner.view(principal, turn.run_id)
         except RunNotFound:
             return AnswerDraft(abstained=True, abstention_reason=RUN_FAILED)
-        if view.run.status == "running":
-            raise ConversationBusy
         answer = final_answer(view)
         await self._store.set_answer(principal.tenant_id, turn.turn_id, answer)
         return answer

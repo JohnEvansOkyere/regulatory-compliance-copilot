@@ -270,6 +270,18 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 - **Found by the eval and fixed:** "The bank is fully compliant" passed the slice 1 guard, which looked only for the asker ("you", "the institution"); figures such as "fifty thousand cedis" and "three working days" weren't recognised, so an unsupported one passed; an event stream could wait forever if the run ended while the reader was slow (also affected `/runs/{id}/events`).
 - **Consequences:** no real model has been called, so its quality, cost and resistance to injection are unknown; choosing the default hosted model stays open. A false rule planted in a pinned official document would be quoted faithfully: the manifest's hash and human verification are the defence. Support beyond quotes and figures (entailment) is still not checked.
 
+## ADR-026 — M4 close: fixes from the independent reviews
+- **Date:** 2026-12-26 · **Status:** accepted
+- **Context:** the security and RAG/eval reviews of slices 2 to 4 found four blockers. A repeated request reaching another app process could receive the draft before it was verified. An abstaining answer could keep the model's unchecked short answer. The obedient-model test never quoted the planted instruction itself, so its "0 false claims" was too generous. The cross-tenant gate looked where a leak could not appear.
+- **Decision:**
+  - An answer is read only from a finished run; before that a replay is a 409. A claim without a verified citation is never returned.
+  - The short answer is kept only if every claim survived. Section numbers and full dates in a claim must come from the quote or the cited provision's path.
+  - Text that addresses an AI taints its provision from that sentence on (`services/injection.py`): it can't be quoted, and it is audited.
+  - Claim IDs are set by code. A rewritten question that states a verdict is rejected. The verdict guards cover the wordings the reviews found.
+  - Model calls are cut off at the remaining time budget and capped at the remaining tokens (additive `max_output_tokens` on the LLM port).
+  - The eval's leak probes really search policies, and tests break the tenant filter and the planted-text check to prove those gates fire. Breakdowns no longer score as abstentions. The test split is reported, not regression-gated.
+- **Consequences:** a correct claim that names a section or date outside its quote is dropped: safer, sometimes less complete. The wording guards are still a floor, not a classifier. A false rule in ordinary legal wording is still not detected.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|

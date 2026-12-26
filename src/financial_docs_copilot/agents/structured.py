@@ -10,6 +10,7 @@ Each attempt is a step: budget-checked, and traced with model, prompt version, t
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from pydantic import BaseModel, JsonValue, ValidationError
@@ -63,15 +64,21 @@ async def generate_validated[T: BaseModel](
                 value=None, attempts=attempt - 1, budget_exceeded=guard.exceeded
             )
         started = tracer.monotonic()
-        response = await llm.generate_structured(
-            StructuredRequest(
-                task=agent,
-                prompt=prompt,
-                inputs=inputs,
-                output_schema=output_schema,
-                previous_error=previous_error,
-            )
-        )
+        try:
+            async with asyncio.timeout(guard.remaining_seconds()):  # a hung call can't outlive it
+                response = await llm.generate_structured(
+                    StructuredRequest(
+                        task=agent,
+                        prompt=prompt,
+                        inputs=inputs,
+                        output_schema=output_schema,
+                        previous_error=previous_error,
+                        max_output_tokens=guard.remaining_tokens(),
+                    )
+                )
+        except TimeoutError:
+            guard.time_ran_out()
+            return StructuredOutcome(value=None, attempts=attempt, budget_exceeded=guard.exceeded)
         guard.add_tokens(
             response.usage.tokens_in, response.usage.tokens_out, response.usage.cost_usd_micros
         )

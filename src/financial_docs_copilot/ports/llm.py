@@ -48,6 +48,9 @@ class StructuredRequest(_PortModel):
     previous_error: str | None = Field(
         default=None, description="Validation error summary from the previous attempt (retry)."
     )
+    max_output_tokens: int | None = Field(
+        default=None, ge=1, description="Budget left; the provider's own cap still applies."
+    )
 
 
 class StructuredResponse(_PortModel):
@@ -93,6 +96,7 @@ class ToolLoopRequest(_PortModel):
     tools: list[ToolSpec]
     output_schema: dict[str, JsonValue]
     max_iterations: int = Field(ge=1)
+    max_output_tokens: int | None = Field(default=None, ge=1, description="Budget left per turn.")
 
 
 class ToolLoopResponse(_PortModel):

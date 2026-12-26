@@ -1,5 +1,7 @@
 # Answer evaluation (offline stand-in model)
 
+> **Superseded by the 2026-12-26 report.** Two gates here were too weak (cross-tenant items, hijacked claims kept): see ADR-026.
+
 > **No language model was measured.** Answers come from `extractive-rules-v1`, a rule-based stand-in that quotes the best-matching passage. Quality numbers describe the pipeline and the checks around a model. How well a real model answers, and how often documents could fool it, is **not measured**.
 
 - Generated 2026-12-22, commit `4978287 (uncommitted changes)`

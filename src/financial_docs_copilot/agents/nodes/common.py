@@ -11,6 +11,7 @@ so that:
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -171,18 +172,21 @@ class NodeKit:
             turn_started = self.deps.tracer.monotonic()
             return within
 
-        return await self.deps.llm.tool_loop(
-            ToolLoopRequest(
-                task=self.agent,
-                prompt=prompt,
-                inputs=inputs,
-                tools=[d.spec() for d in self.deps.registry.allowed_tools(self.agent)],
-                output_schema=output_schema.model_json_schema(),
-                max_iterations=max_iterations,
-            ),
-            execute,
-            on_turn,
+        request = ToolLoopRequest(
+            task=self.agent,
+            prompt=prompt,
+            inputs=inputs,
+            tools=[d.spec() for d in self.deps.registry.allowed_tools(self.agent)],
+            output_schema=output_schema.model_json_schema(),
+            max_iterations=max_iterations,
+            max_output_tokens=self.guard.remaining_tokens(),
         )
+        try:
+            async with asyncio.timeout(self.guard.remaining_seconds()):
+                return await self.deps.llm.tool_loop(request, execute, on_turn)
+        except TimeoutError:
+            self.guard.time_ran_out()
+            return ToolLoopResponse(raw_final=None, iterations=0, stop_reason="halted")
 
     def finish(self, **fields: Any) -> Update:
         """The node's update: its fields plus this invocation's usage delta and errors."""

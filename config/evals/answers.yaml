@@ -11,5 +11,6 @@ compare: single_shot                  # M4-AT9: one search, no grading, no secon
 bootstrap: {resamples: 1000, seed: 20261222, confidence: 0.95}
 regression:
   max_drop: 0.03
-  metrics: [behaviour_accuracy, citation_recall, citation_precision, point_coverage]
+  metrics: [behaviour_accuracy, citation_recall, citation_precision, point_coverage,
+            abstention_recall, abstention_precision, multi_hop_recall, expected_tools]
 failure_cases: 8

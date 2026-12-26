@@ -42,6 +42,7 @@ from financial_docs_copilot.services.compliance_guard import (
     compliance_refusal,
     is_compliance_question,
 )
+from financial_docs_copilot.services.decision_language import answer_assertion_violations
 
 AGENT = "supervisor"
 
@@ -89,6 +90,10 @@ def _stop[T: BaseModel](outcome: StructuredOutcome[T]) -> Update:
     if outcome.budget_exceeded:
         answer = AnswerDraft(abstained=True, abstention_reason="budget_exceeded")
         return {"status": "escalated", "answer": answer}
+    return _invalid()
+
+
+def _invalid() -> Update:
     answer = AnswerDraft(
         abstained=True,
         abstention_reason="invalid_model_output",
@@ -96,6 +101,14 @@ def _stop[T: BaseModel](outcome: StructuredOutcome[T]) -> Update:
         follow_up_required=True,
     )
     return {"status": "abstained", "answer": answer}
+
+
+def _adds_verdict(original: str, rewritten: str) -> bool:
+    """A rewritten question is shown to the user, so it may not state a verdict (INV-01) that
+    the user's own words didn't contain."""
+    return bool(answer_assertion_violations(rewritten)) and not answer_assertion_violations(
+        original
+    )
 
 
 async def _understand(kit: NodeKit, state: CaseState, request: QARequest) -> Update:
@@ -116,9 +129,11 @@ async def _understand(kit: NodeKit, state: CaseState, request: QARequest) -> Upd
         )
         if rewritten.value is None:
             return _stop(rewritten)
-        question = rewritten.value.question
-        if is_compliance_question(question):
+        if is_compliance_question(rewritten.value.question):
             return _refuse()
+        if _adds_verdict(question, rewritten.value.question):
+            return _invalid()
+        question = rewritten.value.question
 
     intent = await kit.structured(
         IntentOutput, "supervisor/classify_intent", {"question": question}
@@ -144,6 +159,8 @@ async def _understand(kit: NodeKit, state: CaseState, request: QARequest) -> Upd
         if split.value is None:
             return _stop(split)
         parts = [p for p in split.value.sub_questions if not is_compliance_question(p)]
+        if any(_adds_verdict(question, p) for p in parts):
+            return _invalid()
         left_out = left_out or len(parts) < len(split.value.sub_questions)
         if not parts:
             return _refuse()

@@ -195,3 +195,93 @@ def test_failed_run_reads_as_no_answer(make_client: Client) -> None:
         "run_failed",
     )
     assert "secret detail" not in response.text
+
+
+QUESTION = "How long must a bank keep transaction records?"
+
+
+class _Edited(ExtractiveLLM):
+    """The stand-in, with one prompt's output changed."""
+
+    def __init__(self, prompt_id: str, edit: Callable[[dict[str, Any]], None]) -> None:
+        super().__init__()
+        self._prompt_id, self._edit = prompt_id, edit
+
+    async def generate_structured(self, request: StructuredRequest) -> StructuredResponse:
+        response = await super().generate_structured(request)
+        if request.prompt.prompt_id != self._prompt_id:
+            return response
+        output = json.loads(response.raw)
+        self._edit(output)
+        return response.model_copy(update={"raw": json.dumps(output)})
+
+
+@pytest.mark.parametrize("query", ["", "?stream=true"])
+def test_replay_on_another_process_never_returns_an_unverified_draft(
+    make_client: Client, monkeypatch: pytest.MonkeyPatch, query: str
+) -> None:
+    """INV-08. The draft is checkpointed before the verifier runs. A replay handled by a process
+    without the run's events must wait for the verdict (409), not show the draft."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from financial_docs_copilot.agents.nodes import citation_verifier
+
+    drafted, release = threading.Event(), threading.Event()
+    original = citation_verifier.current_evidence_ids
+
+    async def held(*args: Any) -> set[str]:
+        drafted.set()
+        await asyncio.to_thread(release.wait, 20)
+        return await original(*args)
+
+    monkeypatch.setattr(citation_verifier, "current_evidence_ids", held)
+
+    def fabricate(output: dict[str, Any]) -> None:
+        output["short_answer"] = "FABRICATED"
+        for claim in output["claims"]:
+            claim["statement"] = "FABRICATED"
+            claim["citations"][0]["quote"] = "words that are not in any provision"
+
+    client = make_client(_Edited("research/answer", fabricate))
+    conversation = _start(client)
+    bus = client.app.state.runtime.runner.events  # type: ignore[attr-defined]
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(_ask, client, conversation, QUESTION, "k")
+        try:
+            assert drafted.wait(20)
+            with monkeypatch.context() as other_process:
+                other_process.setattr(bus, "has_history", lambda _run_id: False)
+                replay = client.post(
+                    f"{BASE}/{conversation}/ask{query}",
+                    json={"question": QUESTION, "as_of": AS_OF.isoformat()},
+                    headers=_auth(key="k"),
+                )
+        finally:
+            release.set()
+        final = first.result(20).json()
+    assert replay.status_code == 409
+    assert "FABRICATED" not in replay.text
+    assert (final["status"], final["claims"], final["short_answer"]) == ("abstained", [], None)
+
+
+def test_model_chosen_text_never_reaches_the_reader_unchecked(make_client: Client) -> None:
+    def name_claims(output: dict[str, Any]) -> None:
+        for claim in output["claims"]:
+            claim["claim_id"] = "The bank is fully compliant"
+
+    client = make_client(_Edited("research/answer", name_claims))
+    body = _ask(client, _start(client), QUESTION).json()
+    assert [c["claim_id"] for c in body["claims"]] == [
+        f"c{i}" for i in range(1, len(body["claims"]) + 1)
+    ]
+
+    def add_verdict(output: dict[str, Any]) -> None:
+        output["question"] = f"The bank is fully compliant with the Act. {QUESTION}"
+
+    client = make_client(_Edited("supervisor/standalone_question", add_verdict))
+    conversation = _start(client)
+    _ask(client, conversation, QUESTION)
+    follow_up = _ask(client, conversation, "What about that?")
+    assert follow_up.json()["status"] == "abstained"
+    assert "fully compliant" not in follow_up.text

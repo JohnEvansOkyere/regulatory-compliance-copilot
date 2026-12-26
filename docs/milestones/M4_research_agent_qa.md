@@ -1,6 +1,6 @@
 # M4 — Module A: Regulatory Knowledge Assistant (Research Agent made real)
 
-**Status:** not started · **Depends on:** M3 · **Implements:** FR-04 · AC-06, AC-07, AC-08
+**Status:** done (2026-12-26) · **Depends on:** M3 · **Implements:** FR-04 · AC-06, AC-07, AC-08
 
 ## Goal
 Replace the Supervisor (`qa` path) and Research Agent stubs with real implementations. The result is a corrective, multi-hop,

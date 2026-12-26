@@ -115,7 +115,7 @@ The same principal can't both run an analysis and approve its findings when segr
 - Invalid LLM output → one retry with the validation error → the node marks the item `needs_human_review` (INV-07).
 - Tool error → bounded retry with jitter → `SafeError` in state, and the supervisor decides whether to continue partially or escalate.
 - Budget exceeded → partial result with `status=escalated` and an explanation.
-- Injection detected (heuristics + output schema violations + out-of-allow-list tool attempts) → the attempt is audited and the node continues without the tainted content.
+- Injection detected (heuristics + output schema violations + out-of-allow-list tool attempts) → the attempt is audited and the node continues without the tainted content (for corpus text: the verifier refuses any quote from the planted sentence onwards, `services/injection.py`).
 
 ## 8. Evaluation per agent (see `docs/EVALUATION_PLAN.md`)
 | Component | Primary metrics |

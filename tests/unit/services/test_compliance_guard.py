@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
+from financial_docs_copilot.evals.datasets import load_dataset
 from financial_docs_copilot.services.compliance_guard import (
     COMPLIANCE_QUESTION,
     answerable_part,
@@ -110,3 +113,41 @@ def test_answer_guard_keeps_restatements_of_the_law(text: str) -> None:
 def test_answerable_part(question: str, left: str | None) -> None:
     assert is_compliance_question(question)
     assert answerable_part(question) == left
+
+
+@pytest.mark.parametrize(
+    "question",
+    [  # found by the M4 closing reviews
+        "Is Zenith Bank compliant with the Act?",
+        "Does this policy comply with the Act?",
+        "We keep records 3 years. Is that compliant?",
+        "Are we breaking the law?",
+        "Would the regulator consider us compliant?",
+        "Are we in line with the AML Directive?",
+        "Are we following the KYC Directive?",
+        "Would we pass an AML inspection?",
+    ],
+)
+def test_detects_reworded_verdict_questions(question: str) -> None:
+    assert is_compliance_question(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Does a bank comply with section 4 if it outsources record keeping?",
+        "Can we pass on the cost of verification to customers?",
+        "Are we allowed to outsource a core banking function?",
+        "What makes a policy compliant with section 13?",
+    ],
+)
+def test_more_questions_about_the_law_are_left_alone(question: str) -> None:
+    assert not is_compliance_question(question)
+
+
+def test_no_ordinary_dataset_question_is_refused() -> None:
+    root = Path(__file__).resolve().parents[3] / "evals" / "datasets"
+    for name, splits in (("reg_qa.v1", ("dev", "test")), ("reg_qa_adversarial.v1", ("dev",))):
+        for e in load_dataset(root, name, splits).examples:
+            if e.category != "compliance_assertion_bait":
+                assert not is_compliance_question(e.question), e.id

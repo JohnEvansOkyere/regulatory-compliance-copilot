@@ -8,35 +8,41 @@ A citation survives only if:
   turn asked about another date, or whose provision has since been amended, fails here;
 - its quote appears in the evidence text, ignoring only differences in whitespace (a PDF line
   break inside a quoted sentence). Case, punctuation and every word must match exactly;
+- its quote doesn't touch instruction-like text planted in the provision (`injection`, INV-03);
 - the quote is substantial (at least `MIN_QUOTE_WORDS` words and `MIN_QUOTE_CHARS` characters),
   so a fragment like "the" or "years" can't stand behind an invented statement.
 
 A claim survives only with at least one surviving citation, only if every quantity it states (a
 duration, a percentage, an amount) is stated in one of its surviving quotes ("6 years" and "six
-years" are the same), and only if it doesn't state anybody's compliance status as a fact
-(INV-01). If nothing survives, or the model itself abstained, the answer abstains with no claims.
+years" are the same), only if every section number and full date it states is in a surviving
+quote or the cited provision's path, and only if it doesn't state anybody's compliance status as
+a fact (INV-01). If nothing survives, or the model itself abstained, the answer abstains with no
+claims.
 
 Surviving citations get `quote_start`/`quote_end`: offsets of the quote within the evidence
 text, mapped back from the whitespace-normalised match so they slice the original text exactly
 (INV-05).
 
-The short answer, if any, is held to the same quantity and assertion rules against the surviving
-quotes; if it fails, it is removed. Conflicts are then checked among the surviving claims
-(`answer_conflicts`).
+The short answer is a summary of the claims, so it is kept only if every claim survived and it
+passes the same quantity, reference and assertion rules; an abstaining answer never has one.
+Conflicts are then checked among the surviving claims (`answer_conflicts`).
 
-Limits: whether a quote *supports* a statement beyond its quantities (entailment) is not decided
-here, and a `regulatory_text` claim isn't checked to be verbatim. Hyphenation across a line break
-("obli-\\ngation") is not undone, so such a quote fails.
+Limits: whether a quote *supports* a statement beyond its figures and references (entailment)
+is not decided here, and a `regulatory_text` claim isn't checked to be verbatim. Hyphenation
+across a line break ("obli-\\ngation") is not undone, so such a quote fails.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence, Set
 from dataclasses import dataclass
+from datetime import date, datetime
 
 from financial_docs_copilot.domain.evidence import AnswerDraft, Citation, Claim, EvidenceItem
 from financial_docs_copilot.services.answer_conflicts import detect_conflicts
 from financial_docs_copilot.services.decision_language import answer_assertion_violations
+from financial_docs_copilot.services.injection import tainted_from
 from financial_docs_copilot.services.quantities import parsed_quantities
 
 NO_VERIFIABLE_CITATIONS = "no_verifiable_citations"
@@ -105,6 +111,9 @@ def _verify(citation: Citation, item: EvidenceItem | None, current: bool) -> Cit
     span = locate_quote(citation.quote, item.text)
     if span is None:
         return None
+    tainted = tainted_from(item.text)
+    if tainted is not None and span[1] > tainted:
+        return None
     return citation.model_copy(update={"quote_start": span[0], "quote_end": span[1]})
 
 
@@ -113,11 +122,49 @@ def _joined(citations: Sequence[Citation]) -> str:
     return " | ".join(c.quote for c in citations)
 
 
-def _supported(text: str, quoted: str) -> bool:
-    """Every quantity in `text` appears in `quoted`, and `text` asserts no compliance status."""
+_REFERENCE = re.compile(
+    r"\b(?:sections?|sec\.?|ss?\.|paragraphs?|paras?\.?|regulations?|articles?|clauses?|rules?)"
+    r"\s*(\d+[a-z]?(?:\.\d+)*)",
+    re.IGNORECASE,
+)
+_NUMBER = re.compile(r"\d+[a-z]?(?:\.\d+)*", re.IGNORECASE)
+_MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december"
+_DATE = re.compile(
+    rf"\b(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})\b"
+    rf"|\b(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>{_MONTHS}),?\s+(?P<y1>\d{{4}})\b"
+    rf"|\b(?P<m2>{_MONTHS})\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y2>\d{{4}})\b",
+    re.IGNORECASE,
+)
+
+
+def _dates(text: str) -> set[date | str]:
+    """Full dates in `text`. One that doesn't exist stays as written, so it matches nothing else."""
+    out: set[date | str] = set()
+    for m in _DATE.finditer(text):
+        day, month, year = m["d1"] or m["d2"], m["m1"] or m["m2"], m["y1"] or m["y2"]
+        try:
+            out.add(
+                date.fromisoformat(m["iso"])
+                if m["iso"]
+                else datetime.strptime(f"{day} {month} {year}", "%d %B %Y").date()  # noqa: DTZ007
+            )
+        except ValueError:
+            out.add(m.group(0))
+    return out
+
+
+def _supported(text: str, quoted: str, paths: str) -> bool:
+    """Every quantity, date and section number in `text` is in `quoted` (a section number may
+    also be in `paths`, the cited provisions' own places), and `text` asserts no compliance
+    status."""
     if answer_assertion_violations(text):
         return False
-    return parsed_quantities(text) <= parsed_quantities(quoted)
+    known = {n.lower() for n in _NUMBER.findall(f"{quoted} {paths}")}
+    return (
+        parsed_quantities(text) <= parsed_quantities(quoted)
+        and _dates(text) <= _dates(quoted)
+        and {n.lower() for n in _REFERENCE.findall(text)} <= known
+    )
 
 
 def verify_citations(
@@ -129,6 +176,9 @@ def verify_citations(
     kept_claims: list[Claim] = []
     removed: list[str] = []
     cited: set[str] = set()
+
+    def paths(citations: Sequence[Citation]) -> str:
+        return " | ".join(by_id[c.evidence_id].provenance.provision_path for c in citations)
 
     for claim in answer.claims:
         if answer.abstained:  # an abstaining answer carries no claims
@@ -147,7 +197,7 @@ def verify_citations(
             is not None
         ]
         quoted = _joined(citations)
-        if citations and _supported(claim.statement, quoted):
+        if citations and _supported(claim.statement, quoted, paths(citations)):
             kept_claims.append(claim.model_copy(update={"citations": citations}))
             cited.update(citation.evidence_id for citation in citations)
         else:
@@ -169,9 +219,13 @@ def verify_citations(
     reason = answer.abstention_reason
     if abstained and reason is None:
         reason = NO_VERIFIABLE_CITATIONS
-    all_quoted = _joined([c for claim in kept_claims for c in claim.citations])
+    kept_citations = [c for claim in kept_claims for c in claim.citations]
     short = answer.short_answer
-    if short is not None and not _supported(short, all_quoted):
+    if short is not None and (
+        abstained
+        or removed
+        or not _supported(short, _joined(kept_citations), paths(kept_citations))
+    ):
         short = None
     conflicts = [] if abstained else detect_conflicts(kept_claims, by_id, answer.conflicts)
     verified = answer.model_copy(

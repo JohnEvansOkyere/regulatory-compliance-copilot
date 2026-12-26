@@ -30,7 +30,7 @@ The HTTP status is always authoritative. New codes may be added without a versio
   - `scope` is `{instrument_ids?: [≤50]}`; `as_of` defaults to today (UTC); unknown fields → 422.
   - Response `{conversation_id, turn_id, run_id, status, abstention_reason, questions_answered[], short_answer, claims[{claim_id, text, kind, citations[]}], conflicts[], applicability{as_of, instruments_considered[]}, limitations[], follow_up_required, retrieval_trace_ids[], note}`. `status` is `answered | abstained | clarify | conflict`. Offsets in a citation are those of the quote in the version's text. A failed run reads as `abstained` with reason `run_failed`.
   - SSE: the run's `status` and `node` events, then one `answer` event with the same body. Nothing is sent while the model drafts: only verified text leaves the server.
-  - A conversation belongs to the person who started it; anyone else gets 404. One question at a time (409 while one runs). Optional `Idempotency-Key`: a replay returns the same answer with `Idempotent-Replayed: true`, a different body → 409.
+  - A conversation belongs to the person who started it; anyone else gets 404. One question at a time (409 while one runs). Optional `Idempotency-Key`: a replay returns the same answer with `Idempotent-Replayed: true`, a different body → 409. A replay that reaches another copy of the app before the answer is verified → 409; try again shortly.
   - `ASK_RATE_PER_MINUTE` questions per person (429), counted per app process.
 
 ## Obligation register

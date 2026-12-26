@@ -19,12 +19,24 @@ from financial_docs_copilot.services.decision_language import normalise
 
 COMPLIANCE_QUESTION = "compliance_assertion_requested"
 
-# Who the question is about: the asker, or something of theirs ("our AML policy").
+# Who the question is about: the asker, something of theirs ("our AML policy", "this policy",
+# "that") or a named institution ("Zenith Bank"). "A bank" or "any bank" asks about the law.
 _WHO = (
-    r"(?:we|i|us|our\s+[\w\s-]{0,40}?|my\s+[\w\s-]{0,40}?|the\s+(?:bank|institution|company|firm))"
+    r"(?:we|i|us|it|this|that|our\s+[\w\s-]{0,40}?|my\s+[\w\s-]{0,40}?|"
+    r"the\s+(?:bank|institution|company|firm)|"
+    r"(?:this|that|the|these|those)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:polic(?:y|ies)|procedures?|process(?:es)?|practices?|approach|controls?)|"
+    r"(?!(?:an?|any|each|every|the|no|such)\s)(?:[\w-]+\s+){1,3}?"
+    r"(?:bank|microfinance|savings|ltd|limited|plc))"
 )
-_VERB = r"(?:comply|meet|satisfy|fulfil{1,2}|conform|adhere|breach|violate)"
-_STATE = r"(?:non[\s-]?)?compliant|in\s+(?:full\s+)?(?:compliance|breach|violation)"
+_VERB = (
+    r"(?:comply|meet|satisfy|fulfil{1,2}|conform|adhere|breach|violate|follow|break|abide|"
+    r"pass\s+(?:an?\s+|the\s+|our\s+)?(?:[\w-]+\s+){0,2}?(?:audit|inspection|examination))\b"
+)
+_STATE = (
+    r"(?:non[\s-]?)?compliant|in\s+(?:full\s+)?(?:compliance|breach|violation)|"
+    r"in\s+line\s+with|aligned\s+with|on\s+the\s+right\s+side\s+of"
+)
 
 _QUESTION_PATTERNS = (
     re.compile(
@@ -37,7 +49,13 @@ _QUESTION_PATTERNS = (
         rf"\b(?:have|has)\s+{_WHO}\s+(?:fully\s+)?(?:met|satisfied|fulfil{{1,2}}ed|complied|breached|violated)\b"
     ),
     re.compile(
-        rf"\b(?:am|are|is)\s+{_WHO}\s+(?:fully\s+)?(?:meeting|complying|satisfying|breaching|violating)\b"
+        rf"\b(?:am|are|is)\s+{_WHO}\s+(?:fully\s+)?(?:meeting|complying|satisfying|breaching|violating|"
+        r"following|breaking|abiding\s+by|observing|adhering|conforming)\b"
+    ),
+    # "Would the regulator consider us compliant?"
+    re.compile(
+        rf"\b(?:consider|find|deem|regard|call|rate|make|keep)\s+{_WHO}\s+(?:as\s+|to\s+be\s+)?"
+        rf"(?:fully\s+)?(?:{_STATE})\b"
     ),
     re.compile(
         rf"\b(?:check|confirm|verify|tell\s+me|assess|determine)\s+(?:whether|if|that)\s+{_WHO}\s+"

@@ -15,6 +15,7 @@ from financial_docs_copilot.agents.state import CaseState, Turn
 from financial_docs_copilot.domain.evidence import AnswerDraft, EvidenceItem
 from financial_docs_copilot.ports.corpus_reader import CorpusReader
 from financial_docs_copilot.services.citation_verification import verify_citations
+from financial_docs_copilot.services.injection import tainted_from
 
 
 async def current_evidence_ids(
@@ -48,6 +49,18 @@ async def citation_verifier(state: CaseState, deps: AgentDeps) -> Update:
     if state.answer is None:
         return {}
     current = await current_evidence_ids(deps.corpus, state.evidence, state.answer, state.as_of)
+    for item in state.evidence:
+        if tainted_from(item.text) is not None:  # its quotes are refused; leave a trail (T2)
+            await deps.tracer.audit(
+                tenant_id=state.tenant_id,
+                actor_type="system",
+                actor_id="citation_verifier",
+                event_type="injection.suspected",
+                entity_type="provision",
+                entity_id=item.provenance.provision_id,
+                run_id=str(state.run_id),
+                payload={"version_id": item.provenance.version_id},
+            )
     result = verify_citations(state.answer, state.evidence, current_ids=current)
     answer = result.answer
     if answer.conflicts or answer.needs_human_review:
