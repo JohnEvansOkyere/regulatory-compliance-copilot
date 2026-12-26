@@ -24,9 +24,31 @@ def test_dev_tokens_allowed_in_dev_and_test(env: str) -> None:
 
 
 def test_demo_with_oidc_is_valid() -> None:
-    settings = Settings(_env_file=None, APP_ENV="demo", AUTH_MODE="oidc")
+    settings = Settings(
+        _env_file=None,
+        APP_ENV="demo",
+        AUTH_MODE="oidc",
+        OIDC_ISSUER="https://login.examplia.invalid",
+        OIDC_AUDIENCE="regcomply-api",
+    )
 
     assert settings.app_env is AppEnv.DEMO
+
+
+@pytest.mark.parametrize(
+    ("values", "names"),
+    [
+        ({"AUTH_MODE": "oidc", "OIDC_AUDIENCE": "a"}, "OIDC_ISSUER"),
+        ({"AUTH_MODE": "oidc", "OIDC_AUDIENCE": "a", "OIDC_ISSUER": "http://x"}, "OIDC_ISSUER"),
+        ({"AUTH_MODE": "oidc", "OIDC_ISSUER": "https://x"}, "OIDC_AUDIENCE"),
+        ({"STORAGE_BACKEND": "s3"}, "S3_BUCKET"),
+        # APP_ENV forgotten in the cloud must not leave the practice logins on
+        ({"STORAGE_BACKEND": "s3", "S3_BUCKET": "b"}, "AUTH_MODE=oidc"),
+    ],
+)
+def test_half_configured_backends_are_refused(values: dict[str, str], names: str) -> None:
+    with pytest.raises(ValidationError, match=names):
+        Settings(_env_file=None, **values)
 
 
 def test_m0_at7_every_env_example_key_is_a_settings_field(env_keys: list[str]) -> None:

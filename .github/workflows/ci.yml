@@ -49,6 +49,7 @@ jobs:
 
   # Retrieval eval gates (M3; docs/EVALUATION_PLAN.md): out-of-force = 0, cross-tenant = 0, and no
   # drop > 3 points against evals/baselines/retrieval.mock.json. Mock models, synthetic corpus only
+  # Answer eval (M4): evals/baselines/answers.extractive.json, offline stand-in model.
   # (the real corpus originals are git-ignored, so that corpus is reported as skipped).
   eval:
     runs-on: ubuntu-latest
@@ -63,5 +64,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: retrieval-eval-report
-          path: evals/reports/*_retrieval_mock.*
+          name: eval-reports
+          path: |
+            evals/reports/*_retrieval_mock.*
+            evals/reports/*_answers_extractive.*

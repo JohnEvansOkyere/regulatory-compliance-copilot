@@ -212,7 +212,8 @@ class CorpusSync:
                 ), None
             return await self._metadata_only(key, existing, metadata), None
 
-        data = self._load_bytes(entry.sha256, entry.local_path)
+        # Storage may be remote (S3): keep its blocking calls off the event loop.
+        data = await asyncio.to_thread(self._load_bytes, entry.sha256, entry.local_path)
         if data is None:
             return SyncItem(
                 manifest_key=key,
@@ -276,7 +277,7 @@ class CorpusSync:
         if existing is not None and existing.id == row_id:
             # OCR was tried but supplied no page: nothing new to store.
             return await self._metadata_only(key, existing, metadata), None
-        self._storage.put(data)
+        await asyncio.to_thread(self._storage.put, data)
         try:
             structured = structure_document(document, version_id=row_id, instrument_id=inst.id)
         except Exception as exc:  # one odd document fails only its own item

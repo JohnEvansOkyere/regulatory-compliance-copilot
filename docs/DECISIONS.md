@@ -222,6 +222,66 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
   - Real-corpus gold references are checked against the built corpus (`make test-realcorpus`).
 - **Consequences:** the 2026-12-16 reports in commit f0ea67b were generated from an uncommitted tree and showed test numbers for every configuration. They are regenerated from a clean commit. Those test numbers remain visible in history, so the "check once on test" step for a changed default is already compromised: a config change should be validated on new held-out questions or acknowledged as such.
 
+## ADR-022 — M4 slice 1: answer contract on `AnswerDraft`, as-of re-check in the verifier, conflict and compliance guards
+- **Date:** 2026-12-20 · **Status:** accepted (owner approved the additive `CaseState` change, 2026-12-20)
+- **Context:** M4 needs the answer contract (RAG_DESIGN §4: status, claim kind, short answer, limitations, follow-up) and a real citation verifier (RAG_DESIGN §3: in force at as-of, whitespace-normalised substring, conflicts). `AnswerDraft` sits inside `CaseState`, which was frozen at M1 (AGENTS §7: changing it needs the owner's approval and an ADR). Evidence is carried over between turns of a run, so a passage gathered for one date could be cited for another.
+- **Decision:**
+  - **Additive schema only.** `Claim.kind` (`regulatory_text | interpretation`, default `interpretation`, the cautious label); `AnswerDraft.short_answer`, `conflicts: list[ConflictNote]`, `limitations`, `follow_up_required`, all defaulted so checkpoints from before M4 load (tested). `status` (`answered | abstained | conflict`) is a derived property, never stored, so it can't disagree with `abstained`/`conflicts`.
+  - **Verifier re-reads cited provisions on the as-of date.** `AgentDeps.corpus` (the tools' reader) is injected; the deterministic `citation_verifier` node counts evidence as current only if the corpus serves the same provision, version and text on `as_of`. `verify_citations` takes `current_ids` as a required argument, so no caller can skip the check (fails closed). Agents still reach the corpus only through allow-listed tools.
+  - **Whitespace-insensitive quote matching, nothing else.** Whitespace runs are collapsed on both sides and the match is mapped back to exact offsets in the original text; case, punctuation and words must match exactly (tested against near-misses).
+  - **Compliance assertions.** Questions asking for a verdict on the asker's compliance are refused by the supervisor before any tool or model call, with guidance and an offer of gap analysis (`services/compliance_guard`). In answers, a claim or short answer asserting the asker's compliance status is dropped; restatements of the law ("shall comply with") are kept (`answer_assertion_violations`). Both are deterministic floors; the M4 eval adds adversarial cases as a hard gate.
+  - **Conflicts.** Model-declared conflicts are kept only if every named claim survived and they cite ≥2 instruments (instrument IDs taken from evidence). A rule adds conflicts between claims from disjoint instruments stating different values of the same quantity kind on the same subject. Neither side is assumed to prevail: the corpus already resolves supersession and amendments.
+  - **Cross-references are resolved at read time** (M2 review RAG S3): a target counts as resolved only if something citable applies on `as_of`, and is reported as the provision that applies (the amending text for an amended target).
+  - Quantity parsing moved to `services/quantities.py` (shared by verifier and conflict rule).
+- **Consequences:** AT1, AT2, AT5, AT7 are covered at service and graph level with the scripted mock; the full ATs need the real research loop (slice 2). Known limits: no entailment check; `regulatory_text` claims aren't checked to be verbatim; a quote hyphenated across a line break fails; the conflict rule misses non-numeric conflicts and doesn't convert units; a question mixing an answerable part with a compliance verdict is refused whole until decomposition lands (slice 2). The verifier's corpus re-reads aren't recorded as tool steps (it's a deterministic node reading public text).
+
+## ADR-023 — Learning notebooks per milestone; AWS as the deployment target
+- **Date:** 2026-12-22 · **Status:** accepted (owner decisions, 2026-12-22)
+- **Context:** the owner wants to run each phase step by step to understand it, and wants a full cloud environment written as code but not launched yet.
+- **Decision:**
+  - **One notebook per finished milestone** in `notebooks/`, running the real code through `bootstrap.open_runtime` in memory on the synthetic corpus, with no `.env`. Each explanation that can be tested has a `check(...)`, so a stale lesson fails `make notebooks-check`. Real-corpus steps print counts only (INV-02). Optional dependency group `notebooks` (jupyterlab, nbconvert, pandas, matplotlib); the app never imports it.
+  - **AWS** over Google Cloud: documented Claude access from Cape Town, a Ghana financial-services compliance page, and always-on containers suit in-process agent runs. Google Cloud is simpler and cheaper when idle. Nothing is created in the cloud without the owner's explicit go-ahead.
+- **Consequences:** deployment is blocked until OIDC login and an S3 `BlobStorage` adapter exist, and `/health/ready` registers real dependency checks (it has none today). Hosting outside Ghana needs review by a qualified person: the Bank of Ghana CISD 2026 requires approval to move to cloud (para 82(5)) and keys held by the institution (para 83(9)). The app stays portable (INV-16).
+
+## ADR-024 — Deployment prerequisites: OIDC login, S3 originals, real readiness checks
+- **Date:** 2026-12-22 · **Status:** accepted (owner asked to start on the AWS blockers, 2026-12-22)
+- **Context:** ADR-023 listed three things that stop the app running outside development/test: no real login, originals only on local disk, and a readiness endpoint that checked nothing.
+- **Decision:**
+  - **Login.** `ports/identity.TokenVerifier` with a provider-neutral `adapters/auth/oidc.OidcTokenVerifier` (PyJWT). RS256/ES256 only; `iss`, `sub`, `iat`, `exp` and audience required. Tenant and role come from configured claims (`OIDC_TENANT_CLAIM`, `OIDC_ROLE_CLAIM`); a missing, unknown or second role grants nothing. AWS Cognito access tokens have no `aud`, so `client_id` is used only then; Cognito ID tokens are refused. Keys are cached, loaded once for all waiting callers, refreshed at most every 30 s, and usable for 6 h if the provider is down.
+  - **Files.** `STORAGE_BACKEND=s3` (`adapters/storage/s3_blob`, boto3): same content-addressed layout, `If-None-Match: *` so S3 refuses overwrites (INV-14), with a bounded retry when S3 reports a simultaneous upload, hashes re-checked on read. Credentials come only from the AWS environment. Ingestion calls storage off the event loop.
+  - **Readiness.** The app registers a check per configured dependency (`storage`, `database` including "schema at least at the revision this code needs", `login`), run concurrently with a 3 s limit each. One run is shared by all callers and cached for 5 s, because the endpoint needs no login. `storage` proves the bucket is reachable, not that this role can read and write.
+  - Settings refuse a half-configured backend at startup, and refuse S3 with dev tokens, so forgetting `APP_ENV` in the cloud can't leave the published practice logins on (T12).
+  - **Independent security review (2026-12-22):** no bypass or cross-tenant finding; 6 should-fix items (shared key load, cancelled probes, probe floods, simultaneous uploads, outdated schema, forgotten `APP_ENV`) and the nits were fixed with tests before commit. `moto` (dev) simulates S3; tests never reach AWS.
+- **Consequences:** no user has been signed in through a real provider, and no real bucket has been used: both need an AWS account. Cognito access tokens need a pre-token-generation trigger to carry `tenant_id` (part of the Terraform work). The testing screen (`ui/`) still uses dev tokens only.
+
+## ADR-025 — M4 slices 2 to 4: corrective research loop, Claude adapter, conversations, answer eval
+- **Date:** 2026-12-22 · **Status:** accepted (owner approved the plan, the `CaseState` field, the supervisor change and the `anthropic` dependency, with no paid calls, 2026-12-22)
+- **Context:** slice 1 built the checks behind an answer. The research loop, supervisor understanding, a real model, conversations and an answer eval were missing.
+- **Decision:**
+  - **Supervisor calls are prompts, not tools.** Intent, decomposition and follow-up rewriting are schema-validated calls (retry once, then a human). The two stub tools are gone, so the supervisor holds no tools. The compliance guard runs in code on the user's text first and again on every text a model produced. A mixed question is split **by code** (`answerable_part`), and the answer says what was left out. Budget raised to 12,000 tokens / 90 s for up to three calls.
+  - **`CaseState` (additive, graph version 1.1.0).** `sub_questions` holds the self-contained questions. `QARequest.instrument_ids` carries the contracted `scope`; the tools enforce it, so a model can't widen it.
+  - **Code drives the corrective loop.** Rounds of search, open and grade share 6 tool iterations; `irrelevant` abstains without calling the generator; `partial` answers with a fixed limitation. Evidence comes only from tool results; `get_definition` returns the defining provision so it can be cited. Models return narrower schemas than the domain's: offsets, instrument IDs, limitations and reasons are set by code.
+  - **Budgets count every model turn** (`on_turn` hook on the `tool_loop` port), closing two M1 gaps. Research `max_steps` is 40, because steps now include model turns.
+  - **Claude adapter** (`LLM_PROVIDER=anthropic`, default `claude-sonnet-5-6`), tested with a fake client. Anything but a normal finish counts as invalid output. Thinking is sent back to the API but never stored or logged. Costs are estimates from a dated price list; an unlisted model reports 0. With a hosted model no agent holds a policy-reading tool, because there is no per-tenant opt-in yet (T7).
+  - **Offline stand-in** (`LLM_PROVIDER=extractive`): rules that match words and quote text, so the whole loop runs in CI, evals and notebooks. Always labelled as not a language model.
+  - **Prompts** live in versioned files, loaded and checked at startup, with their hash on every trace step. Names follow `config/agents.yaml` (`classify_intent`, `grade_evidence`), not the spec's draft names.
+  - **Conversations** (Alembic `0005`) are private to their creator. Older turns are condensed by code (questions only), not by a model. A streamed answer is sent only once verified.
+  - **Answer eval** with its own baseline. Its gates don't rely on the runtime's own detectors alone.
+- **Found by the eval and fixed:** "The bank is fully compliant" passed the slice 1 guard, which looked only for the asker ("you", "the institution"); figures such as "fifty thousand cedis" and "three working days" weren't recognised, so an unsupported one passed; an event stream could wait forever if the run ended while the reader was slow (also affected `/runs/{id}/events`).
+- **Consequences:** no real model has been called, so its quality, cost and resistance to injection are unknown; choosing the default hosted model stays open. A false rule planted in a pinned official document would be quoted faithfully: the manifest's hash and human verification are the defence. Support beyond quotes and figures (entailment) is still not checked.
+
+## ADR-026 — M4 close: fixes from the independent reviews
+- **Date:** 2026-12-26 · **Status:** accepted
+- **Context:** the security and RAG/eval reviews of slices 2 to 4 found four blockers. A repeated request reaching another app process could receive the draft before it was verified. An abstaining answer could keep the model's unchecked short answer. The obedient-model test never quoted the planted instruction itself, so its "0 false claims" was too generous. The cross-tenant gate looked where a leak could not appear.
+- **Decision:**
+  - An answer is read only from a finished run; before that a replay is a 409. A claim without a verified citation is never returned.
+  - The short answer is kept only if every claim survived. Section numbers and full dates in a claim must come from the quote or the cited provision's path.
+  - Text that addresses an AI taints its provision from that sentence on (`services/injection.py`): it can't be quoted, and it is audited.
+  - Claim IDs are set by code. A rewritten question that states a verdict is rejected. The verdict guards cover the wordings the reviews found.
+  - Model calls are cut off at the remaining time budget and capped at the remaining tokens (additive `max_output_tokens` on the LLM port).
+  - The eval's leak probes really search policies, and tests break the tenant filter and the planted-text check to prove those gates fire. Breakdowns no longer score as abstentions. The test split is reported, not regression-gated.
+- **Consequences:** a correct claim that names a section or date outside its quote is dropped: safer, sometimes less complete. The wording guards are still a floor, not a classifier. A false rule in ordinary legal wording is still not detected.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|
@@ -229,6 +289,6 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 | Lexical retrieval | Postgres FTS vs ParadeDB pg_search (BM25) | M3 | recall@k ablation |
 | Embeddings | bge/e5 local vs hosted | M3 | recall@k, latency, cost, residency. Default local model: bge-small-en-v1.5 (ADR-019); the ablation decides whether to keep it |
 | Reranker | none vs bge-reranker vs hosted | M3 | nDCG gain vs latency |
-| Default hosted LLM | Claude vs OpenAI (both as adapters) | M4 | eval quality, cost, structured-output reliability |
+| Default hosted LLM | Claude (adapter built, ADR-025) vs OpenAI | after a paid eval the owner approves | eval quality, cost, structured-output reliability |
 | Report export | Markdown → DOCX/PDF library | M8 | fidelity, deps |
 | UI | Next.js vs HTMX | M10 | time vs signal |

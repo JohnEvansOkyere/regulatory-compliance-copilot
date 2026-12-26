@@ -27,9 +27,12 @@ from financial_docs_copilot.core.clock import FixedClock
 from financial_docs_copilot.core.ids import SequentialIdGenerator
 from financial_docs_copilot.domain.access import Principal, Role
 from financial_docs_copilot.domain.approvals import InterruptKind
+from financial_docs_copilot.services.prompts import PromptLibrary
+from graph.scripts import INTENT
 from unit.agents.support import (
     AGENTS_YAML,
     AS_OF,
+    REPO_ROOT,
     FakeMonotonic,
     SpyFixtureSource,
     corpus_reader,
@@ -57,7 +60,7 @@ async def _no_backoff(attempt: int) -> None:
 @dataclass
 class Harness:
     graph: CompiledGraph
-    llm: ScriptedMockLLM
+    llm: Any
     recorder: InMemoryRunRecorder
     fixtures: SpyFixtureSource
     thread: dict[str, Any]
@@ -91,6 +94,7 @@ def make_harness(
     *,
     config: AgentsConfig | None = None,
     segregation_of_duties: bool = True,
+    llm: Any = None,
 ) -> Harness:
     config = config or load_config()
     recorder = InMemoryRunRecorder()
@@ -98,21 +102,27 @@ def make_harness(
     clock = FixedClock(datetime(2026, 6, 30, 9, 0, tzinfo=UTC))
     tracer = Tracer(recorder, clock, SequentialIdGenerator("rec"), monotonic=monotonic)
     fixtures = SpyFixtureSource(placeholder_fixtures())
+    corpus = corpus_reader()
     registry = ToolRegistry(
         tool_catalog().values(),
         config,
         tracer=tracer,
-        deps=ToolDeps(fixtures=fixtures, corpus=corpus_reader()),
+        deps=ToolDeps(fixtures=fixtures, corpus=corpus),
         backoff=_no_backoff,
     )
-    llm = ScriptedMockLLM(script)
+    # Most tests aren't about the supervisor's questions to the model: answer those by default.
+    if not any(entry.task == "supervisor" for entry in script):
+        script = [*script, INTENT]
+    llm = llm or ScriptedMockLLM(script)
     deps = AgentDeps(
         config=config,
         registry=registry,
         tracer=tracer,
         llm=llm,
         clock=clock,
+        corpus=corpus,
         segregation_of_duties=segregation_of_duties,
+        prompts=PromptLibrary.load(REPO_ROOT / "prompts"),
     )
     graph = build_graph(deps, checkpointer=InMemorySaver(serde=checkpoint_serializer()))
     return Harness(
@@ -128,13 +138,13 @@ def initial_state(
     request: TaskRequest | dict[str, Any], principal: Principal = ANALYST, **extra: Any
 ) -> CaseState:
     kind = request["kind"] if isinstance(request, dict) else request.kind
+    extra.setdefault("as_of", AS_OF)
     return CaseState(
         run_id=RUN_UUID,
         tenant_id=principal.tenant_id,
         principal=principal,
         task_type=kind,
         request=request,
-        as_of=AS_OF,
         **extra,
     )
 

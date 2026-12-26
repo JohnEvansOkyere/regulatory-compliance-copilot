@@ -2,7 +2,8 @@
 
 It cites the record-keeping section of the synthetic AML Directive (in the synthetic regulator
 corpus) and the M1 placeholder policy segments. The composition root passes in that section's
-ingested ID. Real model behaviour arrives with M4.
+ingested ID. For answers that depend on the question, use `LLM_PROVIDER=extractive` (offline
+rules) or `anthropic` (a real model).
 """
 
 from __future__ import annotations
@@ -34,6 +35,18 @@ def demo_script(record_keeping_provision_id: str) -> list[ScriptEntry]:
     evidence_id = f"ev-{record_keeping_provision_id}"
     return [
         ScriptEntry(
+            task="supervisor",
+            prompt="supervisor/classify_intent",
+            cycle=True,
+            responses=[ScriptedResponse(output={"intent": "regulatory_question"})],
+        ),
+        ScriptEntry(
+            task="supervisor",
+            prompt="supervisor/standalone_question",
+            cycle=True,
+            responses=[ScriptedResponse(echo={"question": "question"})],
+        ),
+        ScriptEntry(
             task="research",
             cycle=True,
             responses=[
@@ -44,7 +57,7 @@ def demo_script(record_keeping_provision_id: str) -> list[ScriptEntry]:
                             tool="get_provision", args={"provision_id": record_keeping_provision_id}
                         ),
                     ],
-                    final=ScriptedResponse(output={"sufficient": True}),
+                    final=ScriptedResponse(output={"grade": "sufficient"}),
                 ),
                 ScriptedResponse(
                     output={

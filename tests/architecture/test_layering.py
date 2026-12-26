@@ -39,6 +39,8 @@ VENDOR_MODULES = {
     "pypdf",
     "qdrant_client",
     "boto3",
+    "botocore",
+    "jwt",
 }
 
 # layer -> package prefixes it must NOT import

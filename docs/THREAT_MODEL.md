@@ -27,14 +27,15 @@ credentials and API keys · data flows to LLM providers.
 | T4 | Hallucinated provision, obligation, or citation | LLM09 | Quote ⊂ provision verification; abstention; human-verified obligation register | M4-AT2/3, M5-AT4 |
 | T5 | Superseded or draft regulation presented as current | Integrity | Deterministic `resolve_in_force`; in-query status/date filters; amendment-chain display | M2-AT4, M3-AT2, hard gate |
 | T6 | Output read as a legal compliance certification | Misrepresentation | INV-01; "suggested" labelling; decision-language guard; disclaimers in reports | M8-AT3, hard gate |
-| T7 | Confidential policy text leaks to logs, traces, or third-party LLMs | Info disclosure / LLM02 | Redaction processor; IDs and hashes only; local-model profile; hosted LLMs opt-in per tenant | M0-AT4, M9-AT3 |
+| T7 | Confidential policy text leaks to logs, traces, or third-party LLMs | Info disclosure / LLM02 | Redaction processor; IDs and hashes only; local-model profile; hosted LLMs opt-in per tenant (until that opt-in exists, no agent holds a policy-reading tool when a hosted LLM is configured, ADR-025). **Open:** a question itself can contain policy wording and does reach a hosted LLM; decide the opt-in before one is switched on (ADR-026) | M0-AT4, M9-AT3 |
 | T8 | Tampering with the obligation register or audit trail | Tampering / repudiation | Verified-by + reason on every change; versioned rows; append-only audit trigger | M5-AT3, M6-AT7 |
 | T9 | Cost or denial-of-service through long agent loops or huge uploads | LLM10 | Per-agent budgets; run budgets; rate limits; upload limits; pre-generation abstention | M1-AT6, M9-AT4 |
 | T10 | Poisoned corpus (a spoofed "directive" from an untrusted URL) | Spoofing / supply chain | Manifest of allow-listed official domains; hash pinning; admin-only sync; provenance shown in every citation | M2-AT6 |
 | T11 | Approver collusion or self-approval | Elevation | Role checks server-side; segregation of duties between run initiator and approver | M6-AT6 |
 | T12 | Dev auth left on in a shared deployment | Spoofing | Settings validator refuses dev tokens outside dev/test | M0-AT5 |
+| T14 | Forged, stolen-key, expired or wrong-audience access token; algorithm confusion; made-up key IDs flooding the login provider | Spoofing / DoS | RS256/ES256 only, chosen by the published key; issuer, audience and expiry required; tenant and role from signed claims, ambiguous = no access; key refresh rate-limited | `tests/unit/adapters/test_oidc.py` |
 | T13 | Vulnerable dependency | Supply chain (LLM03) | Lockfile; `pip-audit` in CI; minimal dependencies | M9 CI |
 
 ## Before any real pilot (out of scope here)
-OIDC/MFA, KMS-managed keys, network isolation, backup/DR, a formal pentest, a DPIA, retention and deletion schedules, vendor
+MFA enforced at the identity provider, KMS-managed keys, network isolation, backup/DR, a formal pentest, a DPIA, retention and deletion schedules, vendor
 contracts, incident response, and model-risk documentation (model card, limitations, monitoring plan).

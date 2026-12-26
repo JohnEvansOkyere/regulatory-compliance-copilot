@@ -22,7 +22,7 @@ from financial_docs_copilot.agents.runner import (
     RunNotFound,
     SourceRunUnavailable,
 )
-from financial_docs_copilot.agents.state import TaskRequest
+from financial_docs_copilot.agents.state import QARequest, TaskRequest
 from financial_docs_copilot.api.deps import get_runner
 from financial_docs_copilot.core.config import DEV_TOKEN_ENVS, Settings, get_settings
 from financial_docs_copilot.core.errors import (
@@ -216,6 +216,95 @@ async def get_run(run_id: str, principal: Viewer, runner: RunnerDep) -> RunOut:
             for s in steps
         ],
         summary=summary,
+    )
+
+
+class CitationOut(_Out):
+    evidence_id: str
+    quote: str
+    quote_start: int | None
+    quote_end: int | None
+
+
+class ClaimOut(_Out):
+    claim_id: str
+    statement: str
+    citations: list[CitationOut]
+
+
+class EvidenceOut(_Out):
+    evidence_id: str
+    instrument_id: str
+    version_id: str
+    provision_id: str
+    provision_path: str
+    page: int | None
+    char_start: int
+    char_end: int
+    verification: str
+    text: str
+
+
+class AnswerOut(_Out):
+    run_id: str
+    status: str
+    as_of: date
+    question: str
+    answered: bool
+    abstained: bool | None
+    abstention_reason: str | None
+    needs_human_review: bool | None
+    claims: list[ClaimOut]
+    evidence: list[EvidenceOut]
+
+
+@router.get("/{run_id}/answer", response_model=AnswerOut)
+async def get_answer(
+    run_id: str,
+    principal: Viewer,
+    runner: RunnerDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AnswerOut:
+    """Dev-only (ADR-018): a Q&A run's drafted answer beside the regulation passages it gathered,
+    so a tester can check the answer against its context. Evidence is public regulatory text
+    (INV-02); tenant policy text is never evidence. The product endpoint is conversations (M4)."""
+    if settings.app_env not in DEV_TOKEN_ENVS:
+        raise NotFound()
+    try:
+        view = await runner.view(principal, run_id)
+    except RunNotFound:
+        raise NotFound() from None
+    state = view.state
+    if state is None or not isinstance(state.request, QARequest):
+        raise Conflict("This run is not a question-and-answer run.")
+    answer = state.answer
+    return AnswerOut(
+        run_id=view.run.run_id,
+        status=view.run.status,
+        as_of=view.run.as_of,
+        question=state.request.question,
+        answered=answer is not None,
+        abstained=answer.abstained if answer else None,
+        abstention_reason=answer.abstention_reason if answer else None,
+        needs_human_review=answer.needs_human_review if answer else None,
+        claims=[ClaimOut.model_validate(c, from_attributes=True) for c in answer.claims]
+        if answer
+        else [],
+        evidence=[
+            EvidenceOut(
+                evidence_id=e.evidence_id,
+                instrument_id=e.provenance.instrument_id,
+                version_id=e.provenance.version_id,
+                provision_id=e.provenance.provision_id,
+                provision_path=e.provenance.provision_path,
+                page=e.provenance.page,
+                char_start=e.provenance.char_start,
+                char_end=e.provenance.char_end,
+                verification=e.verification,
+                text=e.text,
+            )
+            for e in state.evidence
+        ],
     )
 
 

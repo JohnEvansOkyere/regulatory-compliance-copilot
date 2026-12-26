@@ -75,6 +75,10 @@ def redact_event(
 
 def configure_logging(settings: Settings) -> None:
     """Configure structlog for the process. Safe to call more than once (tests do)."""
+    # These libraries can log whole requests, and their logs skip the redaction below. The SDK
+    # would otherwise obey ANTHROPIC_LOG=debug.
+    for vendor in ("anthropic", "httpx", "httpcore"):
+        logging.getLogger(vendor).setLevel(logging.WARNING)
     renderer: Processor = (
         structlog.processors.JSONRenderer()
         if settings.log_format is LogFormat.JSON

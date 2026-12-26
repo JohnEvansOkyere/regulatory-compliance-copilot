@@ -18,6 +18,11 @@ from financial_docs_copilot.core.security import (
     require_role,
 )
 from financial_docs_copilot.main import create_app
+from financial_docs_copilot.ports.identity import (
+    IdentityProviderUnavailable,
+    InvalidToken,
+    NoAccessGranted,
+)
 
 
 def _add_routes(app: FastAPI) -> FastAPI:
@@ -104,15 +109,67 @@ def test_role_ordering() -> None:
     ]
 
 
-def test_oidc_mode_is_an_unimplemented_seam(settings_factory: Callable[..., Settings]) -> None:
-    app = _add_routes(create_app(settings_factory(AUTH_MODE="oidc")))
-    client = TestClient(app, raise_server_exceptions=False)
+OIDC = {
+    "AUTH_MODE": "oidc",
+    "OIDC_ISSUER": "https://login.examplia.invalid",
+    "OIDC_AUDIENCE": "regcomply-api",
+}
 
-    response = client.get("/_test/whoami", headers=_bearer("dev-tenant-a-admin"))
 
-    # Fails closed: a dev token is never accepted in OIDC mode.
-    assert response.status_code == 500
-    assert response.json()["error"]["code"] == "internal_error"
+class FakeVerifier:
+    """Accepts one token; otherwise raises what it was given."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+
+    async def verify(self, token: str) -> Principal:
+        if self.error is not None:
+            raise self.error
+        if token != "good":
+            raise InvalidToken("malformed")
+        return Principal(tenant_id="bank-a", user_id="user-1", role=Role.ANALYST)
+
+    async def ready(self) -> bool:
+        return self.error is None
+
+    async def aclose(self) -> None:
+        return None
+
+
+@pytest.mark.parametrize(
+    ("error", "token", "status", "code"),
+    [
+        (None, "dev-tenant-a-admin", 401, "unauthenticated"),
+        (NoAccessGranted("no_role"), "good", 403, "forbidden"),
+        (IdentityProviderUnavailable(), "good", 503, "dependency_unavailable"),
+    ],
+)
+def test_oidc_failures_map_to_the_envelope(
+    settings_factory: Callable[..., Settings],
+    error: Exception | None,
+    token: str,
+    status: int,
+    code: str,
+) -> None:
+    app = _add_routes(create_app(settings_factory(**OIDC), token_verifier=FakeVerifier(error)))
+    response = TestClient(app).get("/_test/whoami", headers=_bearer(token))
+
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+
+
+def test_oidc_principal_reaches_role_checks(settings_factory: Callable[..., Settings]) -> None:
+    app = _add_routes(create_app(settings_factory(**OIDC), token_verifier=FakeVerifier()))
+    client = TestClient(app)
+
+    assert client.get("/_test/whoami", headers=_bearer("good")).json()["tenant_id"] == "bank-a"
+    assert client.get("/_test/officer-only", headers=_bearer("good")).status_code == 403
+
+
+def test_oidc_mode_builds_a_verifier_and_dev_mode_does_not(
+    settings_factory: Callable[..., Settings],
+) -> None:
+    assert create_app(settings_factory(**OIDC)).state.token_verifier is not None
+    assert create_app(settings_factory()).state.token_verifier is None
 
 
 def test_dev_tokens_refused_if_settings_bypass_validation(

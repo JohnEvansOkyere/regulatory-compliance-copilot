@@ -200,9 +200,31 @@ class KnowledgeCorpusReader:
             return ()
         # An amended provision's references are the amending text's references.
         refs = await self._store.cross_references_from(effective.provision.id)
-        return [
-            ReferenceView(" ".join(r.raw_text.split()), r.to_provision_id, r.resolved) for r in refs
-        ]
+        cache: dict[str, Sequence[Provision]] = {}
+        out: list[ReferenceView] = []
+        for r in refs:
+            raw = " ".join(r.raw_text.split())
+            target = await self._target_on(r.to_provision_id if r.resolved else None, scope, cache)
+            out.append(ReferenceView(raw, target, target is not None))
+        return out
+
+    async def _target_on(
+        self,
+        target_id: str | None,
+        scope: CorpusScope,
+        cache: dict[str, Sequence[Provision]],
+    ) -> str | None:
+        """The provision a reference leads to on the scope's date (M2 review RAG S3): the target
+        itself, the provision that amended it, or None when nothing citable applies then (the
+        target's version isn't in force, its amendment is uncertain, or its page is unreadable).
+        A target resolved at ingest is never reported as resolved without this check."""
+        if target_id is None:
+            return None
+        target = await self._store.get_provision(target_id)
+        if target is None:
+            return None
+        effective = await self._effective(target, scope, cache)
+        return None if effective is None else effective.provision.id
 
     async def search(
         self, query: str, instrument_ids: Sequence[str], top_k: int, as_of: date

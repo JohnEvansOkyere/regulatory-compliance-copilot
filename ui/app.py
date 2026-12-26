@@ -8,6 +8,7 @@ Run with `make ui` (needs the API running: `make run`).
 
 from __future__ import annotations
 
+import html
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -85,7 +86,118 @@ except ApiError:
     st.error("Can't reach the system. Start it in another terminal with `make run`, then refresh.")
     st.stop()
 
-tab_regs, tab_task, tab_approvals = st.tabs(["📚 Regulations", "🤖 Run a task", "✅ Approvals"])
+tab_ask, tab_task, tab_approvals, tab_regs = st.tabs(
+    ["💬 Ask", "🤖 Run a check", "✅ Approvals", "📚 Regulations"]
+)
+
+# ───────────────────────────── 0. ask (chat + context) ─────────────────────────────
+
+
+def _ask(question: str) -> dict[str, Any] | None:
+    """Launch a Q&A run, wait for it, and return its answer with the passages it used."""
+    client = api("analyst")
+    started = call(client.launch_run, {"kind": "qa", "question": question})
+    if not started:
+        return None
+    run_id = started["run_id"]
+    for _ in range(120):  # Q&A runs never pause for approval; give up after ~60 s.
+        run = call(client.get_run, run_id)
+        if run is None or run["status"] != "running":
+            break
+        time.sleep(0.5)
+    return call(client.get_answer, run_id)
+
+
+def _titles() -> dict[str, str]:
+    data = call(api("viewer").list_instruments)
+    return {i["instrument_id"]: i["title"] for i in (data or {}).get("instruments", [])}
+
+
+def _highlight(text: str, quotes: list[str]) -> str:
+    """Escape the passage, then mark each cited quote so it's easy to compare."""
+    out = html.escape(text)
+    for q in sorted(set(quotes), key=len, reverse=True):
+        esc = html.escape(q)
+        out = out.replace(esc, f"<mark>{esc}</mark>")
+    return out.replace("\n", "<br>")
+
+
+with tab_ask:
+    history: list[dict[str, Any]] = st.session_state.setdefault("chat", {}).setdefault(tenant, [])
+    chat_col, ctx_col = st.columns([3, 2], gap="large")
+
+    with chat_col:
+        st.subheader("Ask about the regulations")
+        box = st.container(height=520)
+        question = st.chat_input("e.g. What records must a bank keep, and for how long?")
+        if question:
+            with box, st.spinner("Searching the regulations…"):
+                answer = _ask(question)
+            if answer:
+                history.append(answer)
+        with box:
+            if not history:
+                st.caption("Your questions and answers will appear here.")
+            for n, a in enumerate(history, 1):
+                with st.chat_message("user"):
+                    st.write(a["question"])
+                with st.chat_message("assistant"):
+                    numbers = {e["evidence_id"]: i for i, e in enumerate(a["evidence"], 1)}
+                    if a["abstained"]:
+                        st.write("I can't answer that safely from the regulations I have.")
+                        if a["abstention_reason"]:
+                            st.caption(a["abstention_reason"])
+                    elif not a["claims"]:
+                        st.write("No answer was produced. A person should look at this one.")
+                    for c in a["claims"]:
+                        refs = sorted({numbers.get(x["evidence_id"], 0) for x in c["citations"]})
+                        tags = " ".join(f"[{r}]" for r in refs if r)
+                        st.markdown(f"{c['statement']} **{tags}**")
+                    if a["needs_human_review"]:
+                        st.warning("Flagged: a person should double-check this answer.")
+                    st.caption(f"Answer #{n} · as of {a['as_of']} · a suggestion, not legal advice")
+        if history and st.button("Clear chat"):
+            history.clear()
+            st.rerun()
+
+    with ctx_col:
+        st.subheader("Context used")
+        if not history:
+            st.caption("The regulation passages behind each answer will show here.")
+        else:
+            labels = [f"#{n}: {a['question'][:50]}" for n, a in enumerate(history, 1)]
+            pick = st.selectbox("Show context for", labels, index=len(labels) - 1)
+            a = history[labels.index(pick)]
+            titles = _titles()
+            quotes: dict[str, list[str]] = {}
+            for c in a["claims"]:
+                for x in c["citations"]:
+                    quotes.setdefault(x["evidence_id"], []).append(x["quote"])
+            if not a["evidence"]:
+                st.info("No passages were gathered for this question.")
+            st.caption("Highlighted text is what the answer quotes.")
+            with st.container(height=520):
+                for i, e in enumerate(a["evidence"], 1):
+                    used = e["evidence_id"] in quotes
+                    badge = {
+                        "verified": "✅ quote checked",
+                        "removed": "✖️ dropped by checker",
+                        "unverified": "• not cited",
+                    }.get(e["verification"], e["verification"])
+                    with st.container(border=True):
+                        st.markdown(
+                            f"**[{i}] {titles.get(e['instrument_id'], e['instrument_id'])}**  \n"
+                            f"{e['provision_path']}"
+                            + (f" · page {e['page']}" if e["page"] else "")
+                            + f" · {badge}"
+                        )
+                        st.markdown(
+                            f"<div style='font-size:0.9em'>"
+                            f"{_highlight(e['text'], quotes.get(e['evidence_id'], []))}</div>",
+                            unsafe_allow_html=True,
+                        )
+                        if not used:
+                            st.caption("Gathered but not cited in the answer.")
 
 # ───────────────────────────── 1. regulations ─────────────────────────────
 
@@ -132,7 +244,6 @@ with tab_regs:
 # ───────────────────────────── 2. run a task ─────────────────────────────
 
 TASKS = {
-    "❓ Ask a question": "qa",
     "🔍 Check our policy for gaps": "gap_analysis",
     "🔄 See what changed in a regulation": "change_analysis",
     "📄 Write a report": "report",
@@ -144,12 +255,7 @@ with tab_task:
     request: dict[str, Any] = {"kind": task}
     ready = True
 
-    if task == "qa":
-        request["question"] = st.text_area(
-            "Your question", "What records must a bank keep, and for how long?"
-        )
-        ready = bool(request["question"].strip())
-    elif task == "gap_analysis":
+    if task == "gap_analysis":
         st.write(f"Policy to check: **{policy_title}** (test policy)")
         request["policy_id"] = policy_id
     elif task == "change_analysis":
@@ -188,11 +294,6 @@ with tab_task:
                 name = next(k for k, v in TASKS.items() if v == run_task)
                 finished[f"{name} ({run['started_at'][11:16]})"] = (run_task, run_id)
 
-            if summary["answer_abstained"] is not None:
-                if summary["answer_abstained"]:
-                    st.info("Not enough evidence in the regulations to answer that safely.")
-                else:
-                    st.success(f"Answered with {len(summary['answer_claim_ids'])} cited point(s).")
             if summary["findings"]:
                 st.markdown("**Suggested findings** (for a person to review)")
                 frows = [

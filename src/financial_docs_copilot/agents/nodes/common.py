@@ -11,6 +11,7 @@ so that:
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -33,7 +34,7 @@ from financial_docs_copilot.agents.tools.executor import (
 )
 from financial_docs_copilot.agents.tools.registry import ToolInvocation
 from financial_docs_copilot.domain.errors import SafeError
-from financial_docs_copilot.ports.llm import ToolLoopRequest, ToolLoopResponse
+from financial_docs_copilot.ports.llm import LLMUsage, PromptRef, ToolLoopRequest, ToolLoopResponse
 
 log = structlog.get_logger(__name__)
 
@@ -97,15 +98,27 @@ class NodeKit:
             return invocation.result
         return None
 
+    def _recorded(self, prompt: PromptRef) -> str:
+        prompts = self.deps.prompts
+        return prompt.label if prompts is None else prompts.recorded_version(prompt)
+
     async def structured[T: BaseModel](
-        self, schema: type[T], prompt_id: str, inputs: dict[str, JsonValue]
+        self,
+        schema: type[T],
+        prompt_id: str,
+        inputs: dict[str, JsonValue],
+        *,
+        previous_error: str | None = None,
     ) -> StructuredOutcome[T]:
+        prompt = self.spec.prompt_ref(prompt_id)
         return await generate_validated(
             self.deps.llm,
             schema,
             agent=self.agent,
             mode=self.spec.mode,
-            prompt=self.spec.prompt_ref(prompt_id),
+            prompt=prompt,
+            prompt_version=self._recorded(prompt),
+            previous_error=previous_error,
             inputs=inputs,
             ctx=self.ctx,
             tracer=self.deps.tracer,
@@ -121,6 +134,8 @@ class NodeKit:
         max_iterations: int,
         observe: ToolObserver | None = None,
     ) -> ToolLoopResponse:
+        """Every model turn is a step: charged against the budget and traced as it happens, so
+        a runaway loop stops at the turn that crosses a limit."""
         prompt = self.spec.prompt_ref(prompt_id)
         execute = make_tool_executor(
             self.deps.registry,
@@ -131,38 +146,47 @@ class NodeKit:
             guard=self.guard,
             observe=observe,
         )
-        started = self.deps.tracer.monotonic()
-        response = await self.deps.llm.tool_loop(
-            ToolLoopRequest(
-                task=self.agent,
-                prompt=prompt,
-                inputs=inputs,
-                tools=[d.spec() for d in self.deps.registry.allowed_tools(self.agent)],
-                output_schema=output_schema.model_json_schema(),
-                max_iterations=max_iterations,
-            ),
-            execute,
+        turn_started = self.deps.tracer.monotonic()
+
+        async def on_turn(usage: LLMUsage, output: str | None) -> bool:
+            nonlocal turn_started
+            within = self.guard.try_step()
+            self.guard.add_tokens(usage.tokens_in, usage.tokens_out, usage.cost_usd_micros)
+            within = within and self.guard.exceeded is None
+            await self.deps.tracer.step(
+                run_id=self.ctx.run_id,
+                tenant_id=self.ctx.tenant_id,
+                node=self.agent,
+                mode=self.spec.mode,
+                kind="llm",
+                outcome="ok" if within else "budget_exceeded",
+                input_payload=inputs,
+                output_payload=output,
+                model=usage.model,
+                prompt_version=self._recorded(prompt),
+                tokens_in=usage.tokens_in,
+                tokens_out=usage.tokens_out,
+                latency_ms=usage.latency_ms or self.deps.tracer.elapsed_ms(turn_started),
+                item_id=self.guard.item_id,
+            )
+            turn_started = self.deps.tracer.monotonic()
+            return within
+
+        request = ToolLoopRequest(
+            task=self.agent,
+            prompt=prompt,
+            inputs=inputs,
+            tools=[d.spec() for d in self.deps.registry.allowed_tools(self.agent)],
+            output_schema=output_schema.model_json_schema(),
+            max_iterations=max_iterations,
+            max_output_tokens=self.guard.remaining_tokens(),
         )
-        tokens_in = sum(u.tokens_in for u in response.usage)
-        tokens_out = sum(u.tokens_out for u in response.usage)
-        self.guard.add_tokens(tokens_in, tokens_out)
-        await self.deps.tracer.step(
-            run_id=self.ctx.run_id,
-            tenant_id=self.ctx.tenant_id,
-            node=self.agent,
-            mode=self.spec.mode,
-            kind="llm",
-            outcome="ok" if response.stop_reason == "final" else "budget_exceeded",
-            input_payload=inputs,
-            output_payload=response.raw_final,
-            model=response.usage[-1].model if response.usage else None,
-            prompt_version=prompt.label,
-            tokens_in=tokens_in,
-            tokens_out=tokens_out,
-            latency_ms=self.deps.tracer.elapsed_ms(started),
-            item_id=self.guard.item_id,
-        )
-        return response
+        try:
+            async with asyncio.timeout(self.guard.remaining_seconds()):
+                return await self.deps.llm.tool_loop(request, execute, on_turn)
+        except TimeoutError:
+            self.guard.time_ran_out()
+            return ToolLoopResponse(raw_final=None, iterations=0, stop_reason="halted")
 
     def finish(self, **fields: Any) -> Update:
         """The node's update: its fields plus this invocation's usage delta and errors."""

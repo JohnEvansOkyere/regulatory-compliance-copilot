@@ -1,0 +1,7 @@
+{
+  "research/answer.v1": "5d49b7d9e918e9280ac239ab59e6215ee4ef9e7e36b21377b54bb413538b0e32",
+  "research/grade_evidence.v1": "64d966205a0d3dec4c77ba9cb5f170a83ecc4816549f88b46f18dc4c63d11046",
+  "supervisor/classify_intent.v1": "eb25ff5f2cb9ed63e57eddd2aa56120ec3426e8765b5ed84736163e5a4166146",
+  "supervisor/decompose_question.v1": "03e5ad238b62b07c7b6c18b691ae8e3339d93696c85037a14ab3e900ec878855",
+  "supervisor/standalone_question.v1": "586fd5dd3819dfc1c2cdab7fe9d5fab093978662a5d3ef8ce1577c73e16468d3"
+}

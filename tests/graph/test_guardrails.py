@@ -132,7 +132,7 @@ async def test_m1_at4_out_of_allow_list_tool_is_refused_and_run_continues() -> N
             ),
             ScriptedToolCall(tool="get_provision", args={"provision_id": S13}),
         ],
-        final=ScriptedResponse(output={"sufficient": True}),
+        final=ScriptedResponse(output={"grade": "sufficient"}),
     )
     h = make_harness(qa_script(loop))
     await h.start(initial_state(QARequest(question="How long must records be kept?")))
@@ -152,7 +152,7 @@ async def test_m1_at5_scripted_tenant_override_has_no_effect_in_a_run() -> None:
             ),
             ScriptedToolCall(tool="get_provision", args={"provision_id": S13}),
         ],
-        final=ScriptedResponse(output={"sufficient": True}),
+        final=ScriptedResponse(output={"grade": "sufficient"}),
     )
     h = make_harness(qa_script(loop))
     await h.start(initial_state(QARequest(question="Identity?")))
@@ -169,7 +169,7 @@ async def test_m1_at5_scripted_tenant_override_has_no_effect_in_a_run() -> None:
 async def test_m1_at6_research_over_step_budget_escalates_with_partial_result() -> None:
     calls = [ScriptedToolCall(tool="get_provision", args={"provision_id": S13})]
     calls += [ScriptedToolCall(tool="search_provisions", args={"query": "records"})] * 12
-    loop = ScriptedToolLoop(calls=calls, final=ScriptedResponse(output={"sufficient": True}))
+    loop = ScriptedToolLoop(calls=calls, final=ScriptedResponse(output={"grade": "sufficient"}))
     h = make_harness([ScriptEntry(task="research", responses=[loop])])
     trajectory = await h.start(initial_state(QARequest(question="Records?")))
     assert trajectory == ["supervisor", "research", "citation_verifier", "supervisor"]

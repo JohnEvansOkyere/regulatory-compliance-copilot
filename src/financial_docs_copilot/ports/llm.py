@@ -33,6 +33,9 @@ class LLMUsage(_PortModel):
     tokens_in: int = Field(ge=0)
     tokens_out: int = Field(ge=0)
     latency_ms: int = Field(default=0, ge=0)
+    cost_usd_micros: int = Field(
+        default=0, ge=0, description="Estimated from list prices; 0 when unknown or free."
+    )
 
 
 class StructuredRequest(_PortModel):
@@ -44,6 +47,9 @@ class StructuredRequest(_PortModel):
     output_schema: dict[str, JsonValue]
     previous_error: str | None = Field(
         default=None, description="Validation error summary from the previous attempt (retry)."
+    )
+    max_output_tokens: int | None = Field(
+        default=None, ge=1, description="Budget left; the provider's own cap still applies."
     )
 
 
@@ -78,6 +84,9 @@ class ToolCallOutcome(_PortModel):
 
 
 ToolExecutor = Callable[[ToolCallRequest], Awaitable[ToolCallOutcome]]
+# Called after every model turn of a tool loop with that turn's usage and its text output (None
+# for a turn that only asked for tools). False means the budget is used up: stop the loop.
+TurnHook = Callable[[LLMUsage, str | None], Awaitable[bool]]
 
 
 class ToolLoopRequest(_PortModel):
@@ -87,6 +96,7 @@ class ToolLoopRequest(_PortModel):
     tools: list[ToolSpec]
     output_schema: dict[str, JsonValue]
     max_iterations: int = Field(ge=1)
+    max_output_tokens: int | None = Field(default=None, ge=1, description="Budget left per turn.")
 
 
 class ToolLoopResponse(_PortModel):
@@ -99,7 +109,11 @@ class ToolLoopResponse(_PortModel):
 class LLMProvider(Protocol):
     async def generate_structured(self, request: StructuredRequest) -> StructuredResponse: ...
 
-    async def tool_loop(self, request: ToolLoopRequest, execute: ToolExecutor) -> ToolLoopResponse:
+    async def tool_loop(
+        self, request: ToolLoopRequest, execute: ToolExecutor, on_turn: TurnHook
+    ) -> ToolLoopResponse:
         """Run a model-driven tool loop. Every tool call goes through `execute`, which the agent
-        runtime supplies; the provider never calls tools directly (INV-10)."""
+        runtime supplies; the provider never calls tools directly (INV-10). `on_turn` is called
+        after each model turn, before its tools run, so the budget is checked turn by turn.
+        `max_iterations` counts turns that ask for tools."""
         ...

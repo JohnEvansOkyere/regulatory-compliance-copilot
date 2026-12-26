@@ -15,7 +15,7 @@ from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM, S
 from financial_docs_copilot.core.ids import SequentialIdGenerator
 from financial_docs_copilot.core.security import Principal, Role, get_principal
 from financial_docs_copilot.main import create_app
-from graph.scripts import change_script, gap_script, qa_script, report_script
+from graph.scripts import INTENT, change_script, gap_script, qa_script, report_script
 from unit.agents.support import AML_V1, AML_V2, AS_OF
 
 ANALYST = "dev-tenant-a-analyst"
@@ -44,7 +44,7 @@ def make_client(
             llm=ScriptedMockLLM(
                 script
                 if script is not None
-                else gap_script() + qa_script() + change_script() + report_script()
+                else [INTENT, *gap_script(), *qa_script(), *change_script(), *report_script()]
             ),
         )
         client = TestClient(app, raise_server_exceptions=False)
@@ -221,9 +221,18 @@ def test_tenant_cannot_be_chosen_in_the_body(make_client: Callable[..., TestClie
     assert response.status_code == 422
 
 
+DEMO = {
+    "APP_ENV": "demo",
+    "AUTH_MODE": "oidc",
+    "OIDC_ISSUER": "https://login.examplia.invalid",
+    "OIDC_AUDIENCE": "api",
+}
+
+
 def test_launcher_is_dev_only(settings_factory: Callable[..., Any]) -> None:
     app: FastAPI = create_app(
-        settings_factory(APP_ENV="demo", AUTH_MODE="oidc"), llm=ScriptedMockLLM([])
+        settings_factory(**DEMO),
+        llm=ScriptedMockLLM([]),
     )
 
     async def officer() -> Principal:
@@ -310,3 +319,54 @@ def test_report_run_uses_its_source_runs_as_of(make_client: Callable[..., TestCl
     report_id = launch(client, report, "k-r2")
     run = client.get(f"/api/v1/runs/{report_id}", headers=_auth(ANALYST)).json()
     assert run["as_of"] == GAP["as_of"]
+
+
+# ------------------------------------------------- answer + context (dev-only, ADR-018)
+
+
+def test_answer_returns_claims_beside_the_evidence_they_cite(
+    make_client: Callable[..., TestClient],
+) -> None:
+    client = make_client()
+    body = {"request": {"kind": "qa", "question": "How long must records be kept?"}}
+    run_id = launch(client, body, "k-ans")
+    wait_status(client, run_id, "completed")
+    response = client.get(f"/api/v1/runs/{run_id}/answer", headers=_auth(ANALYST))
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    assert answer["question"] == "How long must records be kept?"
+    assert answer["answered"] is True
+    assert answer["claims"], "the scripted answer has a claim"
+    evidence = {e["evidence_id"]: e for e in answer["evidence"]}
+    for claim in answer["claims"]:
+        for cite in claim["citations"]:
+            # INV-08: every quote shown sits inside the passage it cites.
+            assert cite["quote"] in evidence[cite["evidence_id"]]["text"]
+    assert all(e["provision_path"] and e["version_id"] for e in answer["evidence"])
+
+
+def test_answer_is_tenant_scoped_and_qa_only(make_client: Callable[..., TestClient]) -> None:
+    client = make_client()
+    qa = launch(client, {"request": {"kind": "qa", "question": "Q?"}}, "k-ans2")
+    wait_status(client, qa, "completed")
+    other = client.get(f"/api/v1/runs/{qa}/answer", headers=_auth("dev-tenant-b-viewer"))
+    assert other.status_code == 404  # INV-13: never reveal another tenant's run
+    gap = launch(client, GAP, "k-ans3")
+    wait_status(client, gap, "awaiting_human")
+    not_qa = client.get(f"/api/v1/runs/{gap}/answer", headers=_auth(ANALYST))
+    assert not_qa.status_code == 409
+    assert client.get(f"/api/v1/runs/{qa}/answer").status_code == 401
+
+
+def test_answer_is_dev_only(settings_factory: Callable[..., Any]) -> None:
+    app: FastAPI = create_app(
+        settings_factory(**DEMO),
+        llm=ScriptedMockLLM([]),
+    )
+
+    async def viewer() -> Principal:
+        return Principal(tenant_id="tenant-a", user_id="u", role=Role.VIEWER)
+
+    app.dependency_overrides[get_principal] = viewer
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert client.get("/api/v1/runs/any/answer").status_code == 404

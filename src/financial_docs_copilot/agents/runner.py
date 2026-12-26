@@ -34,6 +34,7 @@ from financial_docs_copilot.agents.state import (
     CaseState,
     ReportRequest,
     TaskRequest,
+    Turn,
 )
 from financial_docs_copilot.agents.tracing import Tracer
 from financial_docs_copilot.core.clock import Clock
@@ -147,6 +148,16 @@ class Runner:
         while self._tasks:
             await asyncio.gather(*list(self._tasks), return_exceptions=True)
 
+    async def wait(self, principal: Principal, run_id: str) -> RunView:
+        """Wait until the run pauses or ends, then return it. A run whose events this process
+        doesn't have (e.g. after a restart) is returned as stored."""
+        view = await self.view(principal, run_id)
+        if view.run.status == "running" and self.events.has_history(run_id):
+            async for _ in self.events.subscribe(run_id):
+                pass
+            view = await self.view(principal, run_id)
+        return view
+
     async def aclose(self) -> None:
         for task in list(self._tasks):
             task.cancel()
@@ -161,8 +172,10 @@ class Runner:
         *,
         as_of: date | None,
         idempotency_key: str,
+        history: Sequence[Turn] = (),
     ) -> tuple[RunRecord, bool]:
         """Start a run. Returns `(run, created)`; `created` is False for an idempotent replay.
+        `history` is the conversation so far, for follow-up questions.
 
         A report run is judged as of its source run's date: its findings and evidence were
         assessed on that date. Asking for a different date is refused, not silently changed.
@@ -188,6 +201,7 @@ class Runner:
             task_type=request.kind,
             request=request,
             as_of=as_of,
+            conversation=list(history),
             **seed,
         )
         now = self._clock.now()

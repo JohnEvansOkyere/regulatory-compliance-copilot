@@ -165,7 +165,7 @@ async def fetch_manifest(
                     )
                 )
                 continue
-            if entry.sha256 is not None and storage.exists(entry.sha256):
+            if entry.sha256 is not None and await asyncio.to_thread(storage.exists, entry.sha256):
                 results.append(FetchResult(key, FetchStatus.ALREADY_STORED, entry.sha256))
                 continue
             try:
@@ -175,7 +175,7 @@ async def fetch_manifest(
             except FetchRefused as exc:
                 results.append(FetchResult(key, FetchStatus.REFUSED, detail=str(exc)))
                 continue
-            storage.put(doc.data)
+            await asyncio.to_thread(storage.put, doc.data)
             status = FetchStatus.FETCHED if entry.sha256 else FetchStatus.FETCHED_UNPINNED
             results.append(FetchResult(key, status, doc.sha256))
     return results

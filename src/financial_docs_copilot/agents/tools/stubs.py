@@ -19,13 +19,9 @@ from financial_docs_copilot.agents.tools.definition import ToolDefinition, tool
 from financial_docs_copilot.agents.tools.schemas import (
     CheckSourcesArgs,
     CheckSourcesResult,
-    ClassifyIntentArgs,
-    ClassifyIntentResult,
     CompareThresholdsArgs,
     CompareThresholdsResult,
     CrossReferenceTarget,
-    DecomposeQuestionArgs,
-    DecomposeQuestionResult,
     DefinitionHit,
     DiffObligationsArgs,
     DiffObligationsResult,
@@ -67,6 +63,7 @@ from financial_docs_copilot.domain.changes import ObligationChange
 from financial_docs_copilot.domain.obligations import ObligationRef
 from financial_docs_copilot.domain.policies import PolicySegmentRef
 from financial_docs_copilot.domain.retrieval import RetrievalRequest
+from financial_docs_copilot.ports.corpus_reader import ProvisionView
 
 Record = Mapping[str, JsonValue]
 
@@ -100,28 +97,21 @@ def _by_id(records: Sequence[Record], key: str, value: str) -> Record | None:
     return next((record for record in records if record.get(key) == value), None)
 
 
-# ---------------------------------------------------------------- supervisor
-
-
-@tool(name="classify_intent", read_only=True, min_role=Role.VIEWER)
-async def classify_intent(
-    args: ClassifyIntentArgs, ctx: ToolContext, deps: ToolDeps
-) -> ClassifyIntentResult:
-    """Classify a user request as a regulatory question or out of scope."""
-    multi_part = len(re.split(r"\?\s+|\band\b", args.text)) > 1
-    return ClassifyIntentResult(intent="regulatory_question", multi_part=multi_part)
-
-
-@tool(name="decompose_question", read_only=True, min_role=Role.VIEWER)
-async def decompose_question(
-    args: DecomposeQuestionArgs, ctx: ToolContext, deps: ToolDeps
-) -> DecomposeQuestionResult:
-    """Split a multi-part question into self-contained sub-questions."""
-    parts = [part.strip(" ?") for part in re.split(r"\?\s+", args.question) if part.strip(" ?")]
-    return DecomposeQuestionResult(sub_questions=[f"{part}?" for part in parts])
-
-
 # ---------------------------------------------------------------- regulatory corpus
+
+
+def _provision_text(view: ProvisionView) -> ProvisionText:
+    return ProvisionText(
+        provision_id=view.provision_id,
+        instrument_id=view.instrument_id,
+        version_id=view.version_id,
+        path=view.path,
+        heading=view.heading,
+        text=view.text,
+        page=view.page,
+        char_start=view.char_start,
+        char_end=view.char_end,
+    )
 
 
 @tool(name="search_provisions", read_only=True, min_role=Role.VIEWER)
@@ -136,7 +126,7 @@ async def search_provisions(
                 query=args.query,
                 as_of=ctx.as_of,
                 tenant_id=ctx.tenant_id,
-                instrument_ids=tuple(args.instrument_ids),
+                instrument_ids=tuple(ctx.allowed_instruments(args.instrument_ids)),
                 config=deps.retrieval.default_config(top_k=args.top_k),
             )
         )
@@ -155,7 +145,9 @@ async def search_provisions(
             ],
             retrieval_trace_id=result.trace.trace_id,
         )
-    found = await deps.corpus.search(args.query, args.instrument_ids, args.top_k, ctx.as_of)
+    found = await deps.corpus.search(
+        args.query, ctx.allowed_instruments(args.instrument_ids), args.top_k, ctx.as_of
+    )
     hits = [
         ProvisionHit(
             provision_id=h.provision.provision_id,
@@ -177,21 +169,9 @@ async def get_provision(
 ) -> GetProvisionResult:
     """Get the full text and location of one provision (if in force on the as-of date)."""
     view = await deps.corpus.provision(args.provision_id, ctx.as_of)
-    if view is None:
+    if view is None or not ctx.in_scope(view.instrument_id):
         return GetProvisionResult(provision=None)
-    return GetProvisionResult(
-        provision=ProvisionText(
-            provision_id=view.provision_id,
-            instrument_id=view.instrument_id,
-            version_id=view.version_id,
-            path=view.path,
-            heading=view.heading,
-            text=view.text,
-            page=view.page,
-            char_start=view.char_start,
-            char_end=view.char_end,
-        )
-    )
+    return GetProvisionResult(provision=_provision_text(view))
 
 
 @tool(name="get_ancestors", read_only=True, min_role=Role.VIEWER)
@@ -199,6 +179,9 @@ async def get_ancestors(
     args: GetAncestorsArgs, ctx: ToolContext, deps: ToolDeps
 ) -> GetAncestorsResult:
     """List a provision's parents, nearest first (part, section, subsection)."""
+    view = await deps.corpus.provision(args.provision_id, ctx.as_of)
+    if view is not None and not ctx.in_scope(view.instrument_id):
+        return GetAncestorsResult(ancestors=[])
     found = await deps.corpus.ancestors(args.provision_id, ctx.as_of)
     return GetAncestorsResult(
         ancestors=[
@@ -214,11 +197,19 @@ async def get_definition(
 ) -> GetDefinitionResult:
     """Look up the statutory definition of a term."""
     found = await deps.corpus.definitions(args.term, args.instrument_id, ctx.as_of)
-    return GetDefinitionResult(
-        definitions=[
-            DefinitionHit(term=d.term, provision_id=d.provision_id, text=d.text) for d in found
-        ]
-    )
+    hits: list[DefinitionHit] = []
+    for d in found:
+        view = await deps.corpus.provision(d.provision_id, ctx.as_of)
+        if view is not None and ctx.in_scope(view.instrument_id):
+            hits.append(
+                DefinitionHit(
+                    term=d.term,
+                    provision_id=d.provision_id,
+                    text=d.text,
+                    provision=_provision_text(view),
+                )
+            )
+    return GetDefinitionResult(definitions=hits)
 
 
 @tool(name="follow_cross_reference", read_only=True, min_role=Role.VIEWER)
@@ -226,6 +217,9 @@ async def follow_cross_reference(
     args: FollowCrossReferenceArgs, ctx: ToolContext, deps: ToolDeps
 ) -> FollowCrossReferenceResult:
     """Resolve the cross-references made by a provision."""
+    view = await deps.corpus.provision(args.provision_id, ctx.as_of)
+    if view is not None and not ctx.in_scope(view.instrument_id):
+        return FollowCrossReferenceResult(targets=[])
     found = await deps.corpus.cross_references(args.provision_id, ctx.as_of)
     return FollowCrossReferenceResult(
         targets=[
@@ -248,6 +242,7 @@ async def list_obligations(
         o
         for o in obligations
         if o.status == "verified"
+        and ctx.in_scope(o.provenance.instrument_id)
         and (not args.instrument_ids or o.provenance.instrument_id in args.instrument_ids)
         and (not args.topic_tags or set(args.topic_tags) & set(o.topic_tags))
     ]
@@ -382,8 +377,6 @@ async def render_report(
 
 
 ALL_TOOLS: tuple[ToolDefinition, ...] = (
-    classify_intent,
-    decompose_question,
     search_provisions,
     get_provision,
     get_ancestors,

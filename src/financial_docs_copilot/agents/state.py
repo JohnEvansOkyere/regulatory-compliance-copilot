@@ -30,7 +30,7 @@ from financial_docs_copilot.domain.policies import PolicySegmentRef
 from financial_docs_copilot.domain.reports import ReportDraft
 from financial_docs_copilot.domain.runs import RunStatus
 
-GRAPH_VERSION = "1.0.0"
+GRAPH_VERSION = "1.1.0"
 
 TaskType = Literal["qa", "gap_analysis", "change_analysis", "report"]
 AgentName = Literal[
@@ -62,6 +62,8 @@ class _StateModel(BaseModel):
 class QARequest(_StateModel):
     kind: Literal["qa"] = "qa"
     question: str = Field(min_length=1, max_length=4000)
+    # Added in M4 (ADR-025): the caller may limit the search to these instruments.
+    instrument_ids: list[str] = Field(default_factory=list, max_length=50)
 
 
 class GapScope(_StateModel):
@@ -199,6 +201,9 @@ class CaseState(BaseModel):
     as_of: date
     plan: list[PlanStep] = Field(default_factory=list)
     conversation: list[Turn] = Field(default_factory=list)
+    # Added in M4 (ADR-025): the self-contained question(s) research works on. Set by the
+    # supervisor; empty means the request's own question.
+    sub_questions: list[str] = Field(default_factory=list)
     evidence: Annotated[list[EvidenceItem], _upsert_by("evidence_id")] = Field(default_factory=list)
     obligations: Annotated[list[ObligationRef], _upsert_by("obligation_id")] = Field(
         default_factory=list

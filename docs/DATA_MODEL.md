@@ -27,7 +27,8 @@ UUIDs for entities, SHA-256 for content. **Knowledge-plane** tables have `visibi
 - **ImpactItem**: id, tenant_id, obligation_change_id, policy_segment_id, departments[], rationale
 - **RemediationTask**: id, tenant_id, source (`gap_finding | obligation_change`), source_id, title, description, owner_department, suggested_due_on, status (`draft | approved | in_progress | done | cancelled`), approved_by
 - **Report**: id, tenant_id, kind (`gap | change`), source_id, version, content_json, rendered_storage_key, status (`draft | approved | published`), approved_by, approved_at
-- **Conversation** / **Turn**: tenant-scoped QA history, with answers and citations stored per turn
+- **Conversation**: id, tenant_id, created_by, created_at. Read only by its creator, within the tenant (Alembic `0005`)
+- **ConversationTurn**: id, conversation_id + tenant_id (composite foreign key), seq (unique per conversation), question, request_hash, as_of, idempotency_key (unique per conversation), run_id, answer_json (written once), created_at. Evidence and full citations stay with the run
 
 ## Runtime and audit
 - **AgentRun**: id, tenant_id, task_type, principal_id, status, started_at, ended_at, budget_json, cost_estimate, graph_version
