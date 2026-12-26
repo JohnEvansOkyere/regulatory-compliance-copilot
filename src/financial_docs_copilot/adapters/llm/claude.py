@@ -81,7 +81,10 @@ class ClaudeLLM:
 
     @classmethod
     def connect(cls, api_key: str, model: str, prompts: PromptLibrary) -> ClaudeLLM:
-        client = anthropic.AsyncAnthropic(api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=2)
+        # Without a key the SDK looks for its own sign-in (environment or `ant auth login`).
+        client = anthropic.AsyncAnthropic(
+            api_key=api_key or None, timeout=TIMEOUT_SECONDS, max_retries=2
+        )
         return cls(client, model or DEFAULT_MODEL, prompts)
 
     async def aclose(self) -> None:

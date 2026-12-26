@@ -28,6 +28,10 @@ evals/
 - `reg_qa_adversarial.v1` has a dev split only: it is a gate that must be at 100%, not a sample to estimate quality from. The stand-in's rules were adjusted while looking at it.
 - During development the stand-in's first draft was run once on the `reg_qa.v1` **test** split by mistake and the output was seen. Its rules were then changed for problems seen on dev and the adversarial set only.
 
+## Paid trial with a real model
+
+- `uv run python -m financial_docs_copilot.evals.live --max-usd 5` (**costs money**; needs `LLM_API_KEY`). Synthetic dev questions only, stops at the cap, never part of `make eval` or CI. Read the answers in its JSON: no score checks whether a claim means what its quote says.
+
 ## Retrieval suite (M3)
 
 - `make eval`: mock models (hash embeddings, word-overlap reranker), in-memory index, offline. CI runs it; on CI only the synthetic corpus is available (the real originals are git-ignored), so the real corpus shows as skipped.

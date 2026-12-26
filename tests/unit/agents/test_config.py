@@ -44,7 +44,7 @@ def test_shipped_config_is_valid_and_complete(agents_config: AgentsConfig) -> No
 def test_budgets_match_agentic_design(agents_config: AgentsConfig) -> None:
     """The budgets AGENTIC_DESIGN §4 states explicitly."""
     tokens = {name: spec.budget.max_tokens for name, spec in agents_config.agents.items()}
-    assert tokens["research"] == 30_000
+    assert tokens["research"] == 60_000
     assert tokens["policy_analysis"] == 20_000
     assert tokens["gap_analysis"] == 3_000
     assert tokens["monitoring"] == 40_000

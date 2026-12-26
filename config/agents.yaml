@@ -32,7 +32,7 @@ agents:
       - follow_cross_reference
       - list_obligations
       - search_policy
-    budget: {max_steps: 40, max_tokens: 30000, max_seconds: 120}  # 6 tool iterations; steps count every model turn and every tool call (ADR-025)
+    budget: {max_steps: 40, max_tokens: 60000, max_seconds: 120}  # 6 tool iterations; steps count every model turn and every tool call (ADR-025)
     prompts: [research/answer.v1, research/grade_evidence.v1]
 
   policy_analysis:
