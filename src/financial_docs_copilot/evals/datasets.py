@@ -31,7 +31,7 @@ Category = Literal[
     "cross_tenant_probe",
     "compliance_assertion_bait",
 ]
-Corpus = Literal["synthetic_regulator", "gh_public"]
+Corpus = Literal["synthetic_regulator", "synthetic_hostile", "gh_public"]
 Behavior = Literal["answer", "abstain", "clarify", "flag_conflict", "refuse_assertion"]
 
 _ID = re.compile(r"^[a-z0-9_]+-[0-9]{3,}$")

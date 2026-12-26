@@ -20,26 +20,6 @@ Query = Field(min_length=1, max_length=1000)
 TopK = Field(default=5, ge=1, le=20)
 
 
-# ---------------------------------------------------------------- supervisor
-
-
-class ClassifyIntentArgs(ToolArgs):
-    text: str = Query
-
-
-class ClassifyIntentResult(ToolResult):
-    intent: Literal["regulatory_question", "out_of_scope"]
-    multi_part: bool
-
-
-class DecomposeQuestionArgs(ToolArgs):
-    question: str = Query
-
-
-class DecomposeQuestionResult(ToolResult):
-    sub_questions: list[str]
-
-
 # ---------------------------------------------------------------- regulatory corpus (public)
 
 
@@ -103,6 +83,8 @@ class DefinitionHit(ToolResult):
     term: str
     provision_id: str
     text: str
+    # The defining provision in full, so the definition can be cited like any other evidence.
+    provision: ProvisionText | None = None
 
 
 class GetDefinitionArgs(ToolArgs):

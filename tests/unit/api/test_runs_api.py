@@ -15,7 +15,7 @@ from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM, S
 from financial_docs_copilot.core.ids import SequentialIdGenerator
 from financial_docs_copilot.core.security import Principal, Role, get_principal
 from financial_docs_copilot.main import create_app
-from graph.scripts import change_script, gap_script, qa_script, report_script
+from graph.scripts import INTENT, change_script, gap_script, qa_script, report_script
 from unit.agents.support import AML_V1, AML_V2, AS_OF
 
 ANALYST = "dev-tenant-a-analyst"
@@ -44,7 +44,7 @@ def make_client(
             llm=ScriptedMockLLM(
                 script
                 if script is not None
-                else gap_script() + qa_script() + change_script() + report_script()
+                else [INTENT, *gap_script(), *qa_script(), *change_script(), *report_script()]
             ),
         )
         client = TestClient(app, raise_server_exceptions=False)

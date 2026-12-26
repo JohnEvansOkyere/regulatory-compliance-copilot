@@ -3,6 +3,7 @@
 `0001`/`0002`: agent runs, steps, approvals, audit events (tenant plane: `tenant_id NOT NULL`).
 `0003`: the knowledge plane (public regulatory corpus: `visibility='public'`, `tenant_id NULL`,
 INV-13). `0004`: the retrieval index (units, vectors, traces).
+`0005`: conversations and turns (tenant plane).
 Alembic migrations are the source of truth for the schema.
 """
 
@@ -15,6 +16,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Index,
     Integer,
@@ -110,6 +112,46 @@ audit_events = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("seq", BigInteger, Identity(always=True), nullable=False),
     Index("ix_audit_events_tenant_run", "tenant_id", "run_id"),
+)
+
+
+# ───────────────────────────── conversations (0005) ─────────────────────────────
+
+conversations = Table(
+    "conversations",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("tenant_id", Text, nullable=False),
+    Column("created_by", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("id", "tenant_id", name="uq_conversations_id_tenant"),
+    Index("ix_conversations_owner", "tenant_id", "created_by"),
+)
+
+conversation_turns = Table(
+    "conversation_turns",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("conversation_id", Text, nullable=False),
+    Column("tenant_id", Text, nullable=False),
+    Column("seq", Integer, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("request_hash", String(64), nullable=False),
+    Column("as_of", Date, nullable=False),
+    Column("idempotency_key", Text, nullable=False),
+    Column("run_id", UUID(as_uuid=False), ForeignKey("agent_runs.id")),
+    Column("answer_json", JSONB(none_as_null=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    ForeignKeyConstraint(
+        ["conversation_id", "tenant_id"],
+        ["conversations.id", "conversations.tenant_id"],
+        name="fk_conversation_turns_conversation",
+    ),
+    UniqueConstraint("conversation_id", "seq", name="uq_conversation_turns_seq"),
+    UniqueConstraint(
+        "conversation_id", "idempotency_key", name="uq_conversation_turns_idempotency"
+    ),
+    Index("ix_conversation_turns_tenant", "tenant_id", "conversation_id"),
 )
 
 

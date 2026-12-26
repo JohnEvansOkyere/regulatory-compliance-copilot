@@ -12,9 +12,9 @@ A citation survives only if:
   so a fragment like "the" or "years" can't stand behind an invented statement.
 
 A claim survives only with at least one surviving citation, only if every quantity it states (a
-duration like "six years", a percentage, a cedi amount) appears in one of its surviving quotes,
-and only if it doesn't assert the asker's compliance status (INV-01). If nothing survives, or the
-model itself abstained, the answer abstains with no claims.
+duration, a percentage, an amount) is stated in one of its surviving quotes ("6 years" and "six
+years" are the same), and only if it doesn't state anybody's compliance status as a fact
+(INV-01). If nothing survives, or the model itself abstained, the answer abstains with no claims.
 
 Surviving citations get `quote_start`/`quote_end`: offsets of the quote within the evidence
 text, mapped back from the whitespace-normalised match so they slice the original text exactly
@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from financial_docs_copilot.domain.evidence import AnswerDraft, Citation, Claim, EvidenceItem
 from financial_docs_copilot.services.answer_conflicts import detect_conflicts
 from financial_docs_copilot.services.decision_language import answer_assertion_violations
-from financial_docs_copilot.services.quantities import quantities, squash
+from financial_docs_copilot.services.quantities import parsed_quantities
 
 NO_VERIFIABLE_CITATIONS = "no_verifiable_citations"
 MIN_QUOTE_WORDS = 3
@@ -49,7 +49,6 @@ __all__ = [
     "NO_VERIFIABLE_CITATIONS",
     "VerificationResult",
     "locate_quote",
-    "quantities",
     "verify_citations",
 ]
 
@@ -109,11 +108,16 @@ def _verify(citation: Citation, item: EvidenceItem | None, current: bool) -> Cit
     return citation.model_copy(update={"quote_start": span[0], "quote_end": span[1]})
 
 
+def _joined(citations: Sequence[Citation]) -> str:
+    # Separated, so a number ending one quote can't join a unit starting the next.
+    return " | ".join(c.quote for c in citations)
+
+
 def _supported(text: str, quoted: str) -> bool:
     """Every quantity in `text` appears in `quoted`, and `text` asserts no compliance status."""
     if answer_assertion_violations(text):
         return False
-    return all(q in quoted for q in quantities(text))
+    return parsed_quantities(text) <= parsed_quantities(quoted)
 
 
 def verify_citations(
@@ -142,7 +146,7 @@ def verify_citations(
             )
             is not None
         ]
-        quoted = squash(" ".join(c.quote for c in citations))
+        quoted = _joined(citations)
         if citations and _supported(claim.statement, quoted):
             kept_claims.append(claim.model_copy(update={"citations": citations}))
             cited.update(citation.evidence_id for citation in citations)
@@ -165,7 +169,7 @@ def verify_citations(
     reason = answer.abstention_reason
     if abstained and reason is None:
         reason = NO_VERIFIABLE_CITATIONS
-    all_quoted = squash(" ".join(c.quote for claim in kept_claims for c in claim.citations))
+    all_quoted = _joined([c for claim in kept_claims for c in claim.citations])
     short = answer.short_answer
     if short is not None and not _supported(short, all_quoted):
         short = None

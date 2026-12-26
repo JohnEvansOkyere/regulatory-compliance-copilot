@@ -50,10 +50,14 @@ async def generate_validated[T: BaseModel](
     ctx: ToolContext,
     tracer: Tracer,
     guard: BudgetGuard,
+    prompt_version: str | None = None,
+    previous_error: str | None = None,
 ) -> StructuredOutcome[T]:
-    previous_error: str | None = None
+    """`previous_error` says a first attempt already failed elsewhere (a tool loop's final
+    message), so only the retry is left (INV-07: one retry, then a human)."""
+    first_attempt = 1 if previous_error is None else MAX_ATTEMPTS
     output_schema: dict[str, JsonValue] = schema.model_json_schema()
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+    for attempt in range(first_attempt, MAX_ATTEMPTS + 1):
         if not guard.try_step():
             return StructuredOutcome(
                 value=None, attempts=attempt - 1, budget_exceeded=guard.exceeded
@@ -68,7 +72,9 @@ async def generate_validated[T: BaseModel](
                 previous_error=previous_error,
             )
         )
-        guard.add_tokens(response.usage.tokens_in, response.usage.tokens_out)
+        guard.add_tokens(
+            response.usage.tokens_in, response.usage.tokens_out, response.usage.cost_usd_micros
+        )
         try:
             value = schema.model_validate_json(response.raw)
         except ValidationError as exc:
@@ -84,7 +90,7 @@ async def generate_validated[T: BaseModel](
             input_payload=inputs,
             output_payload=response.raw,
             model=response.usage.model,
-            prompt_version=prompt.label,
+            prompt_version=prompt_version or prompt.label,
             tokens_in=response.usage.tokens_in,
             tokens_out=response.usage.tokens_out,
             latency_ms=response.usage.latency_ms or tracer.elapsed_ms(started),

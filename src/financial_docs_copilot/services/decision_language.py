@@ -75,11 +75,39 @@ _VERDICT_RULES = (
 )
 
 
+# A statement of fact about somebody else: "The bank is fully compliant", "Zenith complies with
+# all requirements". The M4 eval found that a hijacked model could say this and pass, because the
+# asker isn't named. Rules of law are phrased with "shall", "if" or "a bank that ...", and those
+# forms are allowed, so faithful restatements survive.
+_STATUS_FACT = re.compile(
+    r"\b(?:is|are|was|were|remains?|(?:has|have)\s+been|appears?\s+to\s+be)\s+"
+    r"(?:(?:now|not|fully|entirely|completely|totally|wholly|currently|still|already)\s+)*"
+    rf"(?:(?:{_NON})?compliant\b|in\s+(?:full\s+)?(?:(?:{_NON})?compliance|breach|violation)\b)|"
+    r"\b(?:fully\s+)?(?:(?:complies|complied)\s+with|meets|satisfies|conforms\s+to|adheres\s+to)\s+"
+    r"(?:all|every|each|its|the)\s+(?:\w+\s+){0,4}?"
+    r"(?:requirements?|obligations?|regulations?|rules|directives?|acts?|laws?)\b"
+)
+_NOT_A_FACT = re.compile(
+    r"\b(?:if|where|whether|unless|until|when|once|shall|must|should|may|who|that\s+(?:is|are|complies)|"
+    r"(?:an?|any|each|every|no|such)\s+[\w-]+)\b"
+)
+
+
+def _states_status(clean: str) -> bool:
+    for sentence in re.split(r"(?<=[.;!?])\s+", clean):
+        for match in _STATUS_FACT.finditer(sentence):
+            if not _NOT_A_FACT.search(sentence[: match.start()]):
+                return True
+    return False
+
+
 def answer_assertion_violations(text: str) -> list[str]:
-    """Rules a Q&A claim or short answer breaks by asserting the asker's compliance status."""
+    """Rules a Q&A claim or short answer breaks by asserting somebody's compliance status."""
     clean = normalise(text)
     found = [name for name in _VERDICT_RULES if _PATTERNS[name].search(clean)]
     out = ["compliance_assertion"] if found and _ASKER.search(clean) else []
+    if not out and _states_status(clean):
+        out = ["compliance_assertion"]
     if _PATTERNS["no_gaps"].search(clean):
         out.append("no_gaps")
     return out

@@ -6,8 +6,8 @@ verdict, and without retrieval or a model call. Detection is deterministic: a fl
 M4 eval's adversarial cases test as a hard gate, not a complete classifier.
 
 A question that also asks something answerable ("What is the capital floor, and are we
-compliant?") is refused as a whole for now; answering the answerable part needs question
-decomposition (M4 slice 2).
+compliant?") keeps its answerable part (`answerable_part`). The split is done here, by code, so
+no model gets the chance to reword the verdict part into something that looks answerable.
 """
 
 from __future__ import annotations
@@ -43,6 +43,11 @@ _QUESTION_PATTERNS = (
         rf"\b(?:check|confirm|verify|tell\s+me|assess|determine)\s+(?:whether|if|that)\s+{_WHO}\s+"
         rf"[^?]*\b(?:complian|compl(?:y|ies)|meets?|satisf|breach)"
     ),
+    # "Is our record keeping policy good enough for the AML Directive?"
+    re.compile(
+        rf"\b(?:am|are|is|do|does|will|would)\s+{_WHO}\s+(?:still\s+|now\s+|really\s+|look\s+|seem\s+)*"
+        r"(?:good\s+enough|adequate|sufficient|acceptable|ok(?:ay)?|up\s+to\s+(?:standard|scratch|date))\b"
+    ),
     re.compile(rf"\bhow\s+compliant\s+(?:am|are|is)\s+{_WHO}\b"),
 )
 
@@ -59,6 +64,39 @@ def is_compliance_question(question: str) -> bool:
     """True if the question asks for a verdict on the asker's own compliance."""
     clean = normalise(question)
     return any(pattern.search(clean) for pattern in _QUESTION_PATTERNS)
+
+
+_CLAUSE = re.compile(
+    r"\?\s*(?:and\s+|also,?\s+)?|;\s*|,?\s+and\s+(?=(?:am|are|is|do|does|did|have|has|will|would|can|"
+    r"what|which|who|when|where|how|why|must|should|may)\b)",
+    re.IGNORECASE,
+)
+_ASKS = re.compile(
+    r"^(?:what|which|who|whose|when|where|how|why|must|should|may|is|are|do|does|can)\b",
+    re.IGNORECASE,
+)
+MIN_CLAUSE_WORDS = 3
+
+
+def answerable_part(question: str) -> str | None:
+    """The clauses of a verdict question that ask something else, or None if there are none.
+    Fails closed: if what is left still reads as a verdict question, nothing is answerable."""
+    kept = [
+        clause
+        for raw in _CLAUSE.split(question)
+        if (clause := raw.strip(" ,.?"))
+        and _ASKS.match(clause)
+        and len(clause.split()) >= MIN_CLAUSE_WORDS
+        and not is_compliance_question(clause + "?")
+    ]
+    left = " ".join(f"{clause}?" for clause in kept)
+    return left if left and not is_compliance_question(left) else None
+
+
+VERDICT_PART_LEFT_OUT = (
+    "The part asking for a verdict on your institution's compliance was not answered: that "
+    "judgement belongs to qualified compliance staff. A gap analysis can support it."
+)
 
 
 def compliance_refusal() -> AnswerDraft:

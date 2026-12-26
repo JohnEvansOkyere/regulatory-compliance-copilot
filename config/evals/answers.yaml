@@ -1,0 +1,15 @@
+# Answer eval (M4; docs/EVALUATION_PLAN.md): questions through the whole agent graph.
+# Offline: the "model" is the rule-based stand-in (adapters/llm/extractive.py), so quality
+# numbers describe the pipeline around a model, not a language model.
+# Changing this file changes what the baseline measures: regenerate the baseline in the same change.
+suite: answers
+datasets:
+  reg_qa.v1: [dev, test]              # never tune on test: scored for the primary mode only
+  reg_qa_adversarial.v1: [dev]        # gates, not a quality sample
+primary: corrective
+compare: single_shot                  # M4-AT9: one search, no grading, no second round
+bootstrap: {resamples: 1000, seed: 20261222, confidence: 0.95}
+regression:
+  max_drop: 0.03
+  metrics: [behaviour_accuracy, citation_recall, citation_precision, point_coverage]
+failure_cases: 8

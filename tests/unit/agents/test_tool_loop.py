@@ -24,6 +24,7 @@ from financial_docs_copilot.agents.tools.executor import make_tool_executor
 from financial_docs_copilot.agents.tools.registry import ToolRegistry
 from financial_docs_copilot.agents.tracing import Tracer
 from financial_docs_copilot.ports.llm import (
+    LLMUsage,
     PromptRef,
     StructuredRequest,
     ToolCallOutcome,
@@ -66,7 +67,11 @@ async def _run_loop(
         output_schema={},
         max_iterations=max_iterations,
     )
-    return await llm.tool_loop(request, execute), guard, llm
+
+    async def on_turn(usage: LLMUsage, output: str | None) -> bool:
+        return True
+
+    return await llm.tool_loop(request, execute, on_turn), guard, llm
 
 
 async def test_m1_at4_out_of_allow_list_call_is_refused_and_loop_continues(
@@ -222,8 +227,11 @@ async def test_mock_rejects_wrong_response_kind() -> None:
     async def never(call: ToolCallRequest) -> ToolCallOutcome:
         raise AssertionError
 
+    async def on_turn(usage: LLMUsage, output: str | None) -> bool:
+        return True
+
     request = ToolLoopRequest(
         task="research", prompt=PROMPT, inputs={}, tools=[], output_schema={}, max_iterations=1
     )
     with pytest.raises(ScriptError, match="expected a tool loop"):
-        await llm.tool_loop(request, never)
+        await llm.tool_loop(request, never, on_turn)

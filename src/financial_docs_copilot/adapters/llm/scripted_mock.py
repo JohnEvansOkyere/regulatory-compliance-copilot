@@ -9,7 +9,7 @@ fail loudly instead of drifting.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
@@ -23,6 +23,7 @@ from financial_docs_copilot.ports.llm import (
     ToolExecutor,
     ToolLoopRequest,
     ToolLoopResponse,
+    TurnHook,
 )
 
 MOCK_MODEL = "scripted-mock"
@@ -43,10 +44,19 @@ class ScriptedResponse(_ScriptModel):
     kind: Literal["structured"] = "structured"
     output: JsonValue = None
     raw: str | None = None
+    echo: dict[str, str] = Field(
+        default_factory=dict, description="Output field -> request input to copy into it."
+    )
     tokens_out: int | None = Field(default=None, ge=0)
 
-    def text(self) -> str:
-        return self.raw if self.raw is not None else json.dumps(self.output, sort_keys=True)
+    def text(self, inputs: Mapping[str, JsonValue]) -> str:
+        if self.raw is not None:
+            return self.raw
+        output = self.output
+        if self.echo:
+            copied = {key: inputs.get(source) for key, source in self.echo.items()}
+            output = (output if isinstance(output, dict) else {}) | copied
+        return json.dumps(output, sort_keys=True)
 
 
 class ScriptedToolCall(_ScriptModel):
@@ -65,6 +75,7 @@ class ScriptedToolLoop(_ScriptModel):
 
 class ScriptEntry(_ScriptModel):
     task: str
+    prompt: str | None = Field(default=None, description="Only calls using this prompt ID.")
     when: dict[str, JsonValue] = Field(default_factory=dict)
     responses: list[ScriptedResponse | ScriptedToolLoop] = Field(min_length=1)
     cycle: bool = Field(
@@ -85,18 +96,23 @@ class ScriptedMockLLM:
         self.calls: list[StructuredRequest | ToolLoopRequest] = []
         self.tool_outcomes: list[tuple[ToolCallRequest, ToolCallOutcome]] = []
 
-    def _next(self, task: str, inputs: dict[str, JsonValue]) -> ScriptedResponse | ScriptedToolLoop:
+    def _next(
+        self, task: str, prompt: str, inputs: dict[str, JsonValue]
+    ) -> ScriptedResponse | ScriptedToolLoop:
         matches = [
             (index, entry)
             for index, entry in enumerate(self._entries)
             if entry.task == task
+            and entry.prompt in (None, prompt)
             and all(inputs.get(key) == value for key, value in entry.when.items())
         ]
         if not matches:
             msg = f"no scripted response for task {task!r}"
             raise ScriptError(msg)
         # The most specific match wins; ties go to the earliest entry.
-        index, entry = max(matches, key=lambda pair: (len(pair[1].when), -pair[0]))
+        index, entry = max(
+            matches, key=lambda pair: (pair[1].prompt is not None, len(pair[1].when), -pair[0])
+        )
         position = self._cursor.get(index, 0)
         if position >= len(entry.responses) and entry.cycle:
             position = 0
@@ -115,18 +131,20 @@ class ScriptedMockLLM:
 
     async def generate_structured(self, request: StructuredRequest) -> StructuredResponse:
         self.calls.append(request)
-        response = self._next(request.task, request.inputs)
+        response = self._next(request.task, request.prompt.prompt_id, request.inputs)
         if not isinstance(response, ScriptedResponse):
             msg = f"task {request.task!r}: expected a structured response, script has a tool loop"
             raise ScriptError(msg)
-        text = response.text()
+        text = response.text(request.inputs)
         return StructuredResponse(
             raw=text, usage=self._usage(request.inputs, text, response.tokens_out)
         )
 
-    async def tool_loop(self, request: ToolLoopRequest, execute: ToolExecutor) -> ToolLoopResponse:
+    async def tool_loop(
+        self, request: ToolLoopRequest, execute: ToolExecutor, on_turn: TurnHook
+    ) -> ToolLoopResponse:
         self.calls.append(request)
-        loop = self._next(request.task, request.inputs)
+        loop = self._next(request.task, request.prompt.prompt_id, request.inputs)
         if not isinstance(loop, ScriptedToolLoop):
             msg = f"task {request.task!r}: expected a tool loop, script has a structured response"
             raise ScriptError(msg)
@@ -143,6 +161,10 @@ class ScriptedMockLLM:
             usage.append(
                 self._usage(request.inputs, json.dumps(call.args, sort_keys=True), call.tokens_out)
             )
+            if not await on_turn(usage[-1], None):
+                return ToolLoopResponse(
+                    raw_final=None, iterations=iterations, stop_reason="halted", usage=usage
+                )
             outcome = await execute(call_request)
             self.tool_outcomes.append((call_request, outcome))
             if outcome.halt:
@@ -150,8 +172,9 @@ class ScriptedMockLLM:
                     raw_final=None, iterations=iterations, stop_reason="halted", usage=usage
                 )
 
-        text = loop.final.text()
+        text = loop.final.text(request.inputs)
         usage.append(self._usage(request.inputs, text, loop.final.tokens_out))
+        await on_turn(usage[-1], text)
         return ToolLoopResponse(
             raw_final=text, iterations=iterations, stop_reason="final", usage=usage
         )

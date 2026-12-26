@@ -11,7 +11,10 @@ from financial_docs_copilot.domain.provenance import Provenance
 
 EvidenceVerification = Literal["unverified", "verified", "removed"]
 ClaimKind = Literal["regulatory_text", "interpretation"]
-AnswerStatus = Literal["answered", "abstained", "conflict"]
+AnswerStatus = Literal["answered", "abstained", "clarify", "conflict"]
+
+# The abstention reason that means "the question needs more detail" (FR-04 status `clarify`).
+NEEDS_CLARIFICATION = "needs_clarification"
 ConflictSource = Literal["model", "rule"]
 
 
@@ -85,5 +88,5 @@ class AnswerDraft(DomainModel):
     def status(self) -> AnswerStatus:
         """Derived, never stored, so it can't disagree with `abstained` and `conflicts`."""
         if self.abstained:
-            return "abstained"
+            return "clarify" if self.abstention_reason == NEEDS_CLARIFICATION else "abstained"
         return "conflict" if self.conflicts else "answered"

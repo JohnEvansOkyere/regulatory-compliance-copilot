@@ -31,6 +31,7 @@ DESIGN_FIELDS = {
     "run_id", "tenant_id", "principal", "task_type", "request", "as_of", "plan", "conversation",
     "evidence", "obligations", "policy_segments", "findings", "changes", "draft_tasks", "answer",
     "report", "approvals", "budget", "status", "errors",
+    "sub_questions",  # M4 (ADR-025)
 }  # fmt: skip
 
 

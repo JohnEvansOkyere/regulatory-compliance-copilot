@@ -19,3 +19,15 @@ def test_unrecognised_text_yields_nothing() -> None:
 
 def test_as_written_form_is_kept_for_quote_matching() -> None:
     assert quantities("at least Six-Years after") == {"six years"}
+
+
+def test_large_and_compound_amounts() -> None:
+    assert parsed_quantities("fifty thousand cedis") == {Quantity("cedi", 50_000)}
+    assert parsed_quantities("GHS 10 million") == parsed_quantities("ten million cedis")
+    assert parsed_quantities("one hundred and twenty days") == {Quantity("day", 120)}
+    assert parsed_quantities("one thousand penalty units") == {Quantity("penalty unit", 1000)}
+
+
+def test_working_days_are_not_days() -> None:
+    assert parsed_quantities("three working days") == {Quantity("working day", 3)}
+    assert parsed_quantities("three working days") != parsed_quantities("three days")

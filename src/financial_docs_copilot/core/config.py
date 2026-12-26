@@ -46,6 +46,7 @@ class AuthMode(StrEnum):
 
 class LLMProvider(StrEnum):
     MOCK = "mock"
+    EXTRACTIVE = "extractive"
     ANTHROPIC = "anthropic"
     OPENAI = "openai"
     OLLAMA = "ollama"
@@ -129,6 +130,8 @@ class Settings(BaseSettings):
 
     # Agent runtime
     agent_config_path: Path = Path("./config/agents.yaml")
+    # Runtime prompt files (prompts/README.md)
+    prompts_path: Path = Path("./prompts")
     run_max_tokens: PositiveInt = 200_000
     run_max_seconds: PositiveInt = 900
     # memory | postgres: where checkpoints *and* run records (runs, steps, approvals, audit) live
@@ -149,6 +152,9 @@ class Settings(BaseSettings):
 
     # Retrieval (M3). Query-expansion glossary: reviewed configuration, never model output.
     glossary_path: Path = Path("./config/glossary.yaml")
+
+    # Questions one person may ask per minute (counted per app process)
+    ask_rate_per_minute: PositiveInt = 20
 
     # Uploads
     max_upload_mb: PositiveInt = 25
@@ -194,6 +200,9 @@ class Settings(BaseSettings):
             if not (self.oidc_audience and self.oidc_tenant_claim and self.oidc_role_claim):
                 msg = "AUTH_MODE=oidc needs OIDC_AUDIENCE, OIDC_TENANT_CLAIM and OIDC_ROLE_CLAIM"
                 raise ValueError(msg)
+        if self.llm_provider is LLMProvider.ANTHROPIC and not self.llm_api_key.get_secret_value():
+            msg = "LLM_PROVIDER=anthropic needs LLM_API_KEY"
+            raise ValueError(msg)
         if self.storage_backend is StorageBackend.S3 and not self.s3_bucket:
             msg = "STORAGE_BACKEND=s3 needs S3_BUCKET"
             raise ValueError(msg)

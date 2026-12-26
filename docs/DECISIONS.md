@@ -254,6 +254,22 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
   - **Independent security review (2026-12-22):** no bypass or cross-tenant finding; 6 should-fix items (shared key load, cancelled probes, probe floods, simultaneous uploads, outdated schema, forgotten `APP_ENV`) and the nits were fixed with tests before commit. `moto` (dev) simulates S3; tests never reach AWS.
 - **Consequences:** no user has been signed in through a real provider, and no real bucket has been used: both need an AWS account. Cognito access tokens need a pre-token-generation trigger to carry `tenant_id` (part of the Terraform work). The testing screen (`ui/`) still uses dev tokens only.
 
+## ADR-025 — M4 slices 2 to 4: corrective research loop, Claude adapter, conversations, answer eval
+- **Date:** 2026-12-22 · **Status:** accepted (owner approved the plan, the `CaseState` field, the supervisor change and the `anthropic` dependency, with no paid calls, 2026-12-22)
+- **Context:** slice 1 built the checks behind an answer. The research loop, supervisor understanding, a real model, conversations and an answer eval were missing.
+- **Decision:**
+  - **Supervisor calls are prompts, not tools.** Intent, decomposition and follow-up rewriting are schema-validated calls (retry once, then a human). The two stub tools are gone, so the supervisor holds no tools. The compliance guard runs in code on the user's text first and again on every text a model produced. A mixed question is split **by code** (`answerable_part`), and the answer says what was left out. Budget raised to 12,000 tokens / 90 s for up to three calls.
+  - **`CaseState` (additive, graph version 1.1.0).** `sub_questions` holds the self-contained questions. `QARequest.instrument_ids` carries the contracted `scope`; the tools enforce it, so a model can't widen it.
+  - **Code drives the corrective loop.** Rounds of search, open and grade share 6 tool iterations; `irrelevant` abstains without calling the generator; `partial` answers with a fixed limitation. Evidence comes only from tool results; `get_definition` returns the defining provision so it can be cited. Models return narrower schemas than the domain's: offsets, instrument IDs, limitations and reasons are set by code.
+  - **Budgets count every model turn** (`on_turn` hook on the `tool_loop` port), closing two M1 gaps. Research `max_steps` is 40, because steps now include model turns.
+  - **Claude adapter** (`LLM_PROVIDER=anthropic`, default `claude-sonnet-5-6`), tested with a fake client. Anything but a normal finish counts as invalid output. Thinking is sent back to the API but never stored or logged. Costs are estimates from a dated price list; an unlisted model reports 0. With a hosted model no agent holds a policy-reading tool, because there is no per-tenant opt-in yet (T7).
+  - **Offline stand-in** (`LLM_PROVIDER=extractive`): rules that match words and quote text, so the whole loop runs in CI, evals and notebooks. Always labelled as not a language model.
+  - **Prompts** live in versioned files, loaded and checked at startup, with their hash on every trace step. Names follow `config/agents.yaml` (`classify_intent`, `grade_evidence`), not the spec's draft names.
+  - **Conversations** (Alembic `0005`) are private to their creator. Older turns are condensed by code (questions only), not by a model. A streamed answer is sent only once verified.
+  - **Answer eval** with its own baseline. Its gates don't rely on the runtime's own detectors alone.
+- **Found by the eval and fixed:** "The bank is fully compliant" passed the slice 1 guard, which looked only for the asker ("you", "the institution"); figures such as "fifty thousand cedis" and "three working days" weren't recognised, so an unsupported one passed; an event stream could wait forever if the run ended while the reader was slow (also affected `/runs/{id}/events`).
+- **Consequences:** no real model has been called, so its quality, cost and resistance to injection are unknown; choosing the default hosted model stays open. A false rule planted in a pinned official document would be quoted faithfully: the manifest's hash and human verification are the defence. Support beyond quotes and figures (entailment) is still not checked.
+
 ## Open decisions (resolve in the named milestone, with evidence)
 | Topic | Candidates | Milestone | Decide by |
 |---|---|---|---|
@@ -261,6 +277,6 @@ Template: **Date · Status · Context · Options · Decision · Consequences · 
 | Lexical retrieval | Postgres FTS vs ParadeDB pg_search (BM25) | M3 | recall@k ablation |
 | Embeddings | bge/e5 local vs hosted | M3 | recall@k, latency, cost, residency. Default local model: bge-small-en-v1.5 (ADR-019); the ablation decides whether to keep it |
 | Reranker | none vs bge-reranker vs hosted | M3 | nDCG gain vs latency |
-| Default hosted LLM | Claude vs OpenAI (both as adapters) | M4 | eval quality, cost, structured-output reliability |
+| Default hosted LLM | Claude (adapter built, ADR-025) vs OpenAI | after a paid eval the owner approves | eval quality, cost, structured-output reliability |
 | Report export | Markdown → DOCX/PDF library | M8 | fidelity, deps |
 | UI | Next.js vs HTMX | M10 | time vs signal |

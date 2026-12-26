@@ -50,6 +50,8 @@ async def citation_verifier(state: CaseState, deps: AgentDeps) -> Update:
     current = await current_evidence_ids(deps.corpus, state.evidence, state.answer, state.as_of)
     result = verify_citations(state.answer, state.evidence, current_ids=current)
     answer = result.answer
+    if answer.conflicts or answer.needs_human_review:
+        answer = answer.model_copy(update={"follow_up_required": True})
     turn = Turn(
         turn_id=f"turn-{len(state.conversation) + 1}",
         role="assistant",

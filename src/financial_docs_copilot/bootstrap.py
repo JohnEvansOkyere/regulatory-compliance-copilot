@@ -12,18 +12,22 @@ import structlog
 
 from financial_docs_copilot.adapters.auth.oidc import OidcTokenVerifier
 from financial_docs_copilot.adapters.fixtures.json_fixtures import JsonFixtureSource
+from financial_docs_copilot.adapters.llm.claude import ClaudeLLM
 from financial_docs_copilot.adapters.llm.demo_script import (
     DEMO_MANIFEST_KEY,
     DEMO_PROVISION_PATH,
     demo_script,
 )
+from financial_docs_copilot.adapters.llm.extractive import ExtractiveLLM
 from financial_docs_copilot.adapters.llm.scripted_mock import ScriptedMockLLM
+from financial_docs_copilot.adapters.memory.conversation_store import InMemoryConversationStore
 from financial_docs_copilot.adapters.memory.corpus_store import InMemoryCorpusStore
 from financial_docs_copilot.adapters.memory.run_store import InMemoryRunStore
 from financial_docs_copilot.adapters.parsing.html_text import HtmlParser
 from financial_docs_copilot.adapters.parsing.ocr_tesseract import TesseractOcr
 from financial_docs_copilot.adapters.parsing.pdf_layered import LayeredPdfParser
 from financial_docs_copilot.adapters.parsing.pdf_text import PdfTextLayerParser
+from financial_docs_copilot.adapters.persistence.conversation_store import SqlConversationStore
 from financial_docs_copilot.adapters.persistence.corpus_store import SqlCorpusStore
 from financial_docs_copilot.adapters.persistence.retrieval_index import (
     SqlRetrievalIndex,
@@ -39,7 +43,8 @@ from financial_docs_copilot.adapters.storage.local_blob import LocalBlobStorage
 from financial_docs_copilot.adapters.storage.s3_blob import S3BlobStorage
 from financial_docs_copilot.agents.checkpointing import open_checkpointer
 from financial_docs_copilot.agents.config import AgentsConfig
-from financial_docs_copilot.agents.deps import AgentDeps
+from financial_docs_copilot.agents.conversations import ConversationService
+from financial_docs_copilot.agents.deps import AgentDeps, ResearchMode
 from financial_docs_copilot.agents.events import RunEventBus
 from financial_docs_copilot.agents.graph import build_graph
 from financial_docs_copilot.agents.runner import Runner
@@ -60,6 +65,7 @@ from financial_docs_copilot.core.config import (
 from financial_docs_copilot.core.ids import IdGenerator
 from financial_docs_copilot.domain.retrieval import RetrievalConfig
 from financial_docs_copilot.ports.blob_storage import BlobStorage
+from financial_docs_copilot.ports.conversation_store import ConversationStore
 from financial_docs_copilot.ports.corpus_reader import CorpusReader
 from financial_docs_copilot.ports.corpus_store import CorpusStore, SyncAlreadyRunning
 from financial_docs_copilot.ports.identity import TokenVerifier
@@ -81,6 +87,7 @@ from financial_docs_copilot.services.fixture_refs import (
 )
 from financial_docs_copilot.services.ingestion.manifest import ManifestError, load_manifest
 from financial_docs_copilot.services.ingestion.sync import CorpusSync, Parsers
+from financial_docs_copilot.services.prompts import PromptError, PromptLibrary
 from financial_docs_copilot.services.retrieval.expansion import load_glossary
 from financial_docs_copilot.services.retrieval.pipeline import RetrievalService
 
@@ -100,6 +107,7 @@ class Runtime:
     runner: Runner
     store: RunStore
     corpus: CorpusRuntime | None = None
+    conversations: ConversationService | None = None
     # What `/health/ready` must check: only dependencies this configuration uses.
     checks: Mapping[str, Callable[[], Awaitable[bool]]] = field(default_factory=dict)
 
@@ -240,16 +248,61 @@ def _manifest_ids(settings: Settings) -> ManifestIds:
         return ManifestIds(None)
 
 
-def _llm(settings: Settings, manifest_ids: ManifestIds) -> LLMPort:
-    if settings.llm_provider is LLMProvider.MOCK:
-        try:
-            cited = manifest_ids.provision(DEMO_MANIFEST_KEY, DEMO_PROVISION_PATH)
-        except UnknownReference:
-            log.warning("demo_script_unavailable", reason="manifest lacks the demo instrument")
-            return ScriptedMockLLM([])
-        return ScriptedMockLLM(demo_script(cited))
-    msg = f"LLM provider {settings.llm_provider.value!r} arrives in M4; use LLM_PROVIDER=mock"
-    raise NotImplementedError(msg)
+def _scripted(manifest_ids: ManifestIds) -> LLMPort:
+    try:
+        cited = manifest_ids.provision(DEMO_MANIFEST_KEY, DEMO_PROVISION_PATH)
+    except UnknownReference:
+        log.warning("demo_script_unavailable", reason="manifest lacks the demo instrument")
+        return ScriptedMockLLM([])
+    return ScriptedMockLLM(demo_script(cited))
+
+
+# Providers that send text outside this deployment (THREAT_MODEL T7).
+HOSTED_PROVIDERS = frozenset({LLMProvider.ANTHROPIC, LLMProvider.OPENAI})
+# Agents whose real prompts exist. The others' prompts arrive in M5 to M8.
+PROMPTED_AGENTS = ("supervisor", "research")
+POLICY_TOOLS = frozenset({"search_policy", "get_policy", "get_policy_section"})
+
+
+def load_prompts(settings: Settings, config: AgentsConfig) -> PromptLibrary:
+    """All prompt files, checked at startup: a missing one stops the app, not a user's question."""
+    library = PromptLibrary.load(settings.prompts_path)
+    needed = {label for name in PROMPTED_AGENTS for label in config.agent(name).prompts}
+    if missing := sorted(needed - library.labels):
+        msg = f"prompt files missing from {settings.prompts_path}: {', '.join(missing)}"
+        raise PromptError(msg)
+    return library
+
+
+def without_policy_tools(config: AgentsConfig) -> AgentsConfig:
+    """Internal policy text may reach a hosted model only if the tenant opted in (T7). There is
+    no opt-in yet, so with a hosted model no agent holds a tool that reads policy text."""
+    agents = {
+        name: spec.model_copy(update={"tools": [t for t in spec.tools if t not in POLICY_TOOLS]})
+        for name, spec in config.agents.items()
+    }
+    return config.model_copy(update={"agents": agents})
+
+
+def _llm(
+    settings: Settings, manifest_ids: ManifestIds, prompts: PromptLibrary, stack: AsyncExitStack
+) -> LLMPort:
+    match settings.llm_provider:
+        case LLMProvider.MOCK:
+            return _scripted(manifest_ids)
+        case LLMProvider.EXTRACTIVE:
+            return ExtractiveLLM(fallback=_scripted(manifest_ids))
+        case LLMProvider.ANTHROPIC:
+            claude = ClaudeLLM.connect(
+                settings.llm_api_key.get_secret_value(), settings.llm_model, prompts
+            )
+            stack.push_async_callback(claude.aclose)
+            return claude
+        case other:
+            msg = (
+                f"LLM_PROVIDER={other.value} has no adapter yet; use mock, extractive or anthropic"
+            )
+            raise NotImplementedError(msg)
 
 
 @asynccontextmanager
@@ -260,8 +313,13 @@ async def open_runtime(
     clock: Clock,
     ids: IdGenerator,
     llm: LLMPort | None = None,
+    research_mode: ResearchMode = "corrective",
 ) -> AsyncIterator[Runtime]:
+    prompts = load_prompts(settings, config)
+    if settings.llm_provider in HOSTED_PROVIDERS:
+        config = without_policy_tools(config)
     async with AsyncExitStack() as stack:
+        conversation_store: ConversationStore
         url = settings.database_url.get_secret_value()
         store: RunStore
         storage = build_storage(settings)
@@ -272,9 +330,11 @@ async def open_runtime(
             sql_store = SqlRunStore.from_url(url)
             stack.push_async_callback(sql_store.aclose)
             store = sql_store
+            conversation_store = SqlConversationStore(sql_store.engine)
             checks["database"] = sql_store.ready
         else:
             store = InMemoryRunStore()
+            conversation_store = InMemoryConversationStore()
         checkpointer = await stack.enter_async_context(
             open_checkpointer(settings.checkpointer.value, url)
         )
@@ -300,10 +360,12 @@ async def open_runtime(
             config=config,
             registry=registry,
             tracer=tracer,
-            llm=llm or _llm(settings, manifest_ids),
+            llm=llm or _llm(settings, manifest_ids, prompts, stack),
             clock=clock,
             corpus=corpus.reader,
             segregation_of_duties=settings.segregation_of_duties,
+            prompts=prompts,
+            research_mode=research_mode,
         )
         runner = Runner(
             build_graph(deps, checkpointer),
@@ -316,4 +378,10 @@ async def open_runtime(
         )
         stack.push_async_callback(runner.aclose)
         await runner.recover()
-        yield Runtime(runner=runner, store=store, corpus=corpus, checks=checks)
+        yield Runtime(
+            runner=runner,
+            store=store,
+            corpus=corpus,
+            conversations=ConversationService(conversation_store, runner, clock, ids),
+            checks=checks,
+        )

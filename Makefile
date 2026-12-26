@@ -57,8 +57,9 @@ migrate: ## Apply database migrations (Alembic) to DATABASE_URL
 down: ## Stop local services (data volume kept)
 	docker compose down
 
-eval: ## Retrieval eval, mock models, offline (CI): report in evals/reports/, exit code = gates
+eval: ## Retrieval and answer evals, offline (CI): reports in evals/reports/, exit code = gates
 	uv run python -m financial_docs_copilot.evals
+	uv run python -m financial_docs_copilot.evals.answers
 
 eval-local: ## Published retrieval eval: local models on a temporary Postgres database (needs make up)
 	uv run --group embeddings python -m financial_docs_copilot.evals --profile local --index postgres

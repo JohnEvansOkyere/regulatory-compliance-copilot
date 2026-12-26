@@ -24,9 +24,10 @@ from financial_docs_copilot.ports.llm import (
     ToolExecutor,
     ToolLoopRequest,
     ToolLoopResponse,
+    TurnHook,
 )
 from graph.harness import load_config
-from graph.scripts import gap_script, qa_script
+from graph.scripts import INTENT, gap_script, qa_script
 from unit.agents.support import AS_OF, FIXTURES_ROOT
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -48,7 +49,9 @@ class HangingLLM:
         await asyncio.Event().wait()
         raise AssertionError
 
-    async def tool_loop(self, request: ToolLoopRequest, execute: ToolExecutor) -> ToolLoopResponse:
+    async def tool_loop(
+        self, request: ToolLoopRequest, execute: ToolExecutor, on_turn: TurnHook
+    ) -> ToolLoopResponse:
         self.entered.set()
         await asyncio.Event().wait()
         raise AssertionError
@@ -168,7 +171,7 @@ async def test_crashed_run_is_recovered_from_its_checkpoint(database_url: str) -
         )
         await asyncio.wait_for(hanging.entered.wait(), timeout=10)
     # Killed mid-research: the run record still says "running".
-    async with runtime(database_url, ScriptedMockLLM(qa_script())) as second:
+    async with runtime(database_url, ScriptedMockLLM([INTENT, *qa_script()])) as second:
         await second.runner.wait_idle()
         recovered = await second.store.get_run("tenant-a", run.run_id)
         assert recovered is not None

@@ -54,7 +54,7 @@ def test_budgets_match_agentic_design(agents_config: AgentsConfig) -> None:
 
 def test_allow_lists_match_agentic_design(agents_config: AgentsConfig) -> None:
     tools = {name: set(spec.tools) for name, spec in agents_config.agents.items()}
-    assert tools["supervisor"] == {"classify_intent", "decompose_question"}
+    assert tools["supervisor"] == set()  # model calls, not tools (ADR-025)
     assert tools["policy_analysis"] == {"get_policy", "search_policy", "get_policy_section"}
     assert tools["gap_analysis"] == {"get_obligation", "search_policy", "compare_thresholds"}
     assert tools["reporting"] == {"render_report"}

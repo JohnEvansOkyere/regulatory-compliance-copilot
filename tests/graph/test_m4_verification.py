@@ -84,7 +84,7 @@ async def test_m4_at1_evidence_not_in_force_at_as_of_cannot_be_cited() -> None:
     is genuine text of v1."""
     evidence = await _v1_evidence()
     assert V1_QUOTE not in evidence.text  # the PDF wraps the sentence
-    loop = ScriptedToolLoop(calls=[], final=ScriptedResponse(output={"sufficient": True}))
+    loop = ScriptedToolLoop(calls=[], final=ScriptedResponse(output={"grade": "sufficient"}))
     h = make_harness(_cite_v1_script(loop))
     await h.start(initial_state(QARequest(question="How long?"), evidence=[evidence]))
     state = await h.state()
@@ -97,7 +97,7 @@ async def test_wrapped_quote_verifies_when_the_provision_is_in_force() -> None:
     """The same wrapped quote, on a date when v1 applies, verifies with exact offsets."""
     loop = ScriptedToolLoop(
         calls=[ScriptedToolCall(tool="get_provision", args={"provision_id": S13_V1})],
-        final=ScriptedResponse(output={"sufficient": True}),
+        final=ScriptedResponse(output={"grade": "sufficient"}),
     )
     h = make_harness(_cite_v1_script(loop))
     await h.start(initial_state(QARequest(question="How long?"), as_of=date(2025, 1, 1)))

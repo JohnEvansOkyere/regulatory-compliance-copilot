@@ -99,6 +99,8 @@ This doc tells you what to ask at each stage, and how to know you've understood 
 - "When and why does the agent search again?"
 - "Why is saying 'I don't know' a feature, not a failure?"
 
+**Run it yourself:** `notebooks/04_answers.ipynb`, then `notebooks/05_research.ipynb`.
+
 **Demos to ask for:**
 - "Make the AI invent a fake quote and show me it gets removed."
 - "Ask a question our documents don't cover and show me it refuses to guess."

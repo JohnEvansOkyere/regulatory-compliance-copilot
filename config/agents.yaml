@@ -5,8 +5,8 @@
 # "(M1 default)" and are tuned from measurements in later milestones.
 # `max_steps` counts tool calls and LLM calls. Run-wide token and time limits come from
 # RUN_MAX_TOKENS / RUN_MAX_SECONDS in settings.
-# Prompts: `area/name.vN` pins the runtime prompt version (prompts/<area>/<name>.v<N>.md). The
-# prompt files themselves arrive with each agent's real implementation (M4+).
+# Prompts: `area/name.vN` pins the runtime prompt version (prompts/<area>/<name>.v<N>.md).
+# Supervisor and research prompts exist since M4; the others arrive with each agent.
 version: 1
 
 run:
@@ -14,10 +14,13 @@ run:
 
 agents:
   supervisor:
-    mode: workflow                   # + LLM intent/decomposition for qa
-    tools: [classify_intent, decompose_question]
-    budget: {max_steps: 10, max_tokens: 4000, max_seconds: 30}   # 10 routing steps/run; tokens, seconds (M1 default)
-    prompts: [supervisor/classify_intent.v1, supervisor/decompose_question.v1]
+    mode: workflow                   # + LLM intent/decomposition/follow-up rewriting for qa
+    tools: []                        # its model calls are validated prompts, not tools (ADR-025)
+    budget: {max_steps: 10, max_tokens: 12000, max_seconds: 90}  # 10 steps/run; tokens, seconds for up to 3 short model calls (ADR-025)
+    prompts:
+      - supervisor/classify_intent.v1
+      - supervisor/decompose_question.v1
+      - supervisor/standalone_question.v1
 
   research:
     mode: agentic                    # corrective retrieval loop
@@ -29,7 +32,7 @@ agents:
       - follow_cross_reference
       - list_obligations
       - search_policy
-    budget: {max_steps: 8, max_tokens: 30000, max_seconds: 120}  # 6 tool iterations + answer + 1 retry; seconds (M1 default)
+    budget: {max_steps: 40, max_tokens: 30000, max_seconds: 120}  # 6 tool iterations; steps count every model turn and every tool call (ADR-025)
     prompts: [research/answer.v1, research/grade_evidence.v1]
 
   policy_analysis:

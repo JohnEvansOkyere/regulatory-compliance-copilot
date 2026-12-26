@@ -106,7 +106,7 @@ def _approval(row: Any) -> ApprovalRequest:
 
 # The newest Alembic revision (zero-padded, so text order is version order). A test keeps this
 # equal to the head of alembic/versions.
-REQUIRED_SCHEMA = "0004"
+REQUIRED_SCHEMA = "0005"
 
 
 class SqlRunStore:
@@ -116,6 +116,10 @@ class SqlRunStore:
     @classmethod
     def from_url(cls, url: str) -> SqlRunStore:
         return cls(create_async_engine(url, pool_pre_ping=True))
+
+    @property
+    def engine(self) -> AsyncEngine:
+        return self._engine
 
     async def aclose(self) -> None:
         await self._engine.dispose()

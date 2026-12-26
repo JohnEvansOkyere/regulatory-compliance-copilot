@@ -24,6 +24,7 @@ dependencies = [
   "pgvector>=0.3",
   "boto3>=1.45.6",
   "pyjwt[crypto]>=2.15.1",
+  "anthropic>=2.24.0",
 ]
 
 [dependency-groups]

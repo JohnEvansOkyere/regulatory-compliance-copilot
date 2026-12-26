@@ -6,6 +6,7 @@ import pytest
 
 from financial_docs_copilot.services.compliance_guard import (
     COMPLIANCE_QUESTION,
+    answerable_part,
     compliance_refusal,
     is_compliance_question,
 )
@@ -95,3 +96,17 @@ def test_answer_guard_flags_verdicts_about_the_asker(text: str) -> None:
 )
 def test_answer_guard_keeps_restatements_of_the_law(text: str) -> None:
     assert answer_assertion_violations(text) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "left"),
+    [
+        ("How long must records be kept, and are we compliant?", "How long must records be kept?"),
+        ("Are we compliant? What does section 7 say?", "What does section 7 say?"),
+        ("Are we compliant with the Act and the Directive?", None),
+        ("Is our record keeping policy good enough for the AML Directive?", None),
+    ],
+)
+def test_answerable_part(question: str, left: str | None) -> None:
+    assert is_compliance_question(question)
+    assert answerable_part(question) == left

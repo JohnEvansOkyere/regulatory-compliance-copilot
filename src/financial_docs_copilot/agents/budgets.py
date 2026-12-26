@@ -43,6 +43,7 @@ class BudgetGuard:
         self._steps = 0
         self._tokens_in = 0
         self._tokens_out = 0
+        self._cost_usd_micros = 0
         self._exceeded: BudgetLimit | None = None
 
     # -------------------------------------------------------------- counting
@@ -55,6 +56,7 @@ class BudgetGuard:
             steps=self._steps,
             tokens_in=self._tokens_in,
             tokens_out=self._tokens_out,
+            cost_usd_micros=self._cost_usd_micros,
             elapsed_ms=self._elapsed_ms(),
         )
 
@@ -85,7 +87,8 @@ class BudgetGuard:
         self._steps += 1
         return True
 
-    def add_tokens(self, tokens_in: int, tokens_out: int) -> None:
+    def add_tokens(self, tokens_in: int, tokens_out: int, cost_usd_micros: int = 0) -> None:
+        self._cost_usd_micros += cost_usd_micros
         self._tokens_in += tokens_in
         self._tokens_out += tokens_out
         if self._exceeded is None:

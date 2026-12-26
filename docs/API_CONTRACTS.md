@@ -25,7 +25,13 @@ The HTTP status is always authoritative. New codes may be added without a versio
   - Response `{retrieval_trace_id, as_of, hits[], context[], note}`. Each item: `role` (`hit | definition | cross_reference`), `rank`, `evidence_id`, `instrument_id`, `version_id`, `provision_id`, `path`, `heading`, `breadcrumb[]`, `page`, `char_start`, `char_end`, `text` (verbatim), `matched_reference`, `via` (context: the hit that brought it in). Only provisions in force on `as_of`. Ranks order results; no score or confidence is returned (INV-09).
 
 ## Module A: Knowledge Assistant
-- `POST /api/v1/conversations` · `POST /api/v1/conversations/{id}/ask` `{question, as_of?, scope?}` → answer contract (`docs/RAG_DESIGN.md` §4), streamed via SSE with `?stream=true`
+- `POST /api/v1/conversations` (viewer+) → `201 {conversation_id, created_at}`
+- `POST /api/v1/conversations/{id}/ask` (viewer+) `{question, as_of?, scope?}` → answer contract (`docs/RAG_DESIGN.md` §4), streamed via SSE with `?stream=true`. Implemented in M4 (ADR-025):
+  - `scope` is `{instrument_ids?: [≤50]}`; `as_of` defaults to today (UTC); unknown fields → 422.
+  - Response `{conversation_id, turn_id, run_id, status, abstention_reason, questions_answered[], short_answer, claims[{claim_id, text, kind, citations[]}], conflicts[], applicability{as_of, instruments_considered[]}, limitations[], follow_up_required, retrieval_trace_ids[], note}`. `status` is `answered | abstained | clarify | conflict`. Offsets in a citation are those of the quote in the version's text. A failed run reads as `abstained` with reason `run_failed`.
+  - SSE: the run's `status` and `node` events, then one `answer` event with the same body. Nothing is sent while the model drafts: only verified text leaves the server.
+  - A conversation belongs to the person who started it; anyone else gets 404. One question at a time (409 while one runs). Optional `Idempotency-Key`: a replay returns the same answer with `Idempotent-Replayed: true`, a different body → 409.
+  - `ASK_RATE_PER_MINUTE` questions per person (429), counted per app process.
 
 ## Obligation register
 - `GET /api/v1/obligations?instrument=&topic=&status=&as_of=`
@@ -46,7 +52,7 @@ The HTTP status is always authoritative. New codes may be added without a versio
 - `GET /api/v1/runs/{id}` (status, steps, tools, tokens, cost, timing) · `GET /api/v1/runs/{id}/events` (SSE)
 - `POST /api/v1/runs` **(dev/test only, M1; 404 elsewhere; analyst+)** `{request: {kind: qa|gap_analysis|change_analysis|report, ...}, as_of?}` + required `Idempotency-Key` → `202 {run_id, status}`. A replay returns the same run with `Idempotent-Replayed: true`. The same key with a different body is 409 `idempotency_conflict`. A report whose source run isn't a completed run of the right type is 409. A report run uses its source run's `as_of`; passing a different one is 422.
 - `GET /api/v1/runs/{id}` returns IDs, enums, counts and timings only: steps (`node, mode, kind, tool, model, prompt_version, tokens_in/out, latency_ms, outcome, item_id`), totals, budget, and a summary (plan, findings' coverage/risk/review status, task and approval IDs, error codes). Never document text or model output.
-- `GET /api/v1/runs/{id}/answer` **(dev/test only, ADR-018; 404 elsewhere; viewer+)**: a Q&A run's question, claims with citations, and evidence items (public regulatory text + provenance + verification status). Non-Q&A run → 409. Testing-screen aid until the conversations endpoint (M4).
+- `GET /api/v1/runs/{id}/answer` **(dev/test only, ADR-018; 404 elsewhere; viewer+)**: a Q&A run's question, claims with citations, and evidence items (public regulatory text + provenance + verification status). Non-Q&A run → 409. Testing-screen aid; products use the conversations endpoint.
 - SSE events: `status`, `node`, `approval`. Each has a `seq`, and the stream ends when the run pauses for a human or finishes.
 - `GET /api/v1/approvals?status=pending` · `POST /api/v1/approvals/{id}` `{decision: approve|reject|edit, edits?, reason}` (compliance_officer). Resumes the paused graph.
   - Approval IDs look like `<interrupt>:<run_id>`. Listing needs analyst+. Deciding needs compliance_officer+ (else 403). Refusals for `wrong_tenant` or `segregation_of_duties` are 403, and `reason_required`, `invalid_edit` or `decision_not_supported` are 422, each with `details.reason`. An already-decided approval is 409. Edits: `{item_id, field, value}` on editable fields only (findings: coverage, suggested_risk, suggested_action, rationale; tasks: title, description, owner_department).

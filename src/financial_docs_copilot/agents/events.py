@@ -56,5 +56,11 @@ class RunEventBus:
                     yield event
                     if ends_stream(event):
                         return
+            # The subscriber may have been slow to take an event, and more were published since:
+            # their signal has already fired, so look again before waiting for the next one.
+            history = self._history.get(run_id)
+            latest = history[-1]["seq"] if history else 0
+            if isinstance(latest, int) and latest > seen:
+                continue
             signal = self._changed.setdefault(run_id, asyncio.Event())
             await signal.wait()

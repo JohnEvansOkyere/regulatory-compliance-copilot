@@ -27,7 +27,7 @@ credentials and API keys · data flows to LLM providers.
 | T4 | Hallucinated provision, obligation, or citation | LLM09 | Quote ⊂ provision verification; abstention; human-verified obligation register | M4-AT2/3, M5-AT4 |
 | T5 | Superseded or draft regulation presented as current | Integrity | Deterministic `resolve_in_force`; in-query status/date filters; amendment-chain display | M2-AT4, M3-AT2, hard gate |
 | T6 | Output read as a legal compliance certification | Misrepresentation | INV-01; "suggested" labelling; decision-language guard; disclaimers in reports | M8-AT3, hard gate |
-| T7 | Confidential policy text leaks to logs, traces, or third-party LLMs | Info disclosure / LLM02 | Redaction processor; IDs and hashes only; local-model profile; hosted LLMs opt-in per tenant | M0-AT4, M9-AT3 |
+| T7 | Confidential policy text leaks to logs, traces, or third-party LLMs | Info disclosure / LLM02 | Redaction processor; IDs and hashes only; local-model profile; hosted LLMs opt-in per tenant (until that opt-in exists, no agent holds a policy-reading tool when a hosted LLM is configured, ADR-025) | M0-AT4, M9-AT3 |
 | T8 | Tampering with the obligation register or audit trail | Tampering / repudiation | Verified-by + reason on every change; versioned rows; append-only audit trigger | M5-AT3, M6-AT7 |
 | T9 | Cost or denial-of-service through long agent loops or huge uploads | LLM10 | Per-agent budgets; run budgets; rate limits; upload limits; pre-generation abstention | M1-AT6, M9-AT4 |
 | T10 | Poisoned corpus (a spoofed "directive" from an untrusted URL) | Spoofing / supply chain | Manifest of allow-listed official domains; hash pinning; admin-only sync; provenance shown in every citation | M2-AT6 |

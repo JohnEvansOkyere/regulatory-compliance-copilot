@@ -33,7 +33,8 @@ evidence supports and abstain otherwise. Retrieval is built and measured (M3) be
 
 ## 4. Answer contract
 `status` · `short_answer` · `claims[]` (text, kind, citations) · `applicability` (as_of, instruments considered) ·
-`limitations` · `follow_up_required` · `retrieval_trace_id` · `run_id`. Never a confidence number derived from similarity (INV-09).
+`limitations` · `follow_up_required` · `retrieval_trace_ids` (one per search) · `run_id`. `status` is
+`answered | abstained | clarify | conflict`. Never a confidence number derived from similarity (INV-09).
 
 ## 5. Obligation-centric retrieval (Modules B and C)
 Gap and change analysis retrieve **obligations**, not chunks. Each obligation links to its source provision span. For gap

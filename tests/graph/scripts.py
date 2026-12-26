@@ -17,7 +17,7 @@ RESEARCH_LOOP = ScriptedToolLoop(
         ScriptedToolCall(tool="search_provisions", args={"query": "keep customer records years"}),
         ScriptedToolCall(tool="get_provision", args={"provision_id": S13}),
     ],
-    final=ScriptedResponse(output={"sufficient": True}),
+    final=ScriptedResponse(output={"grade": "sufficient"}),
 )
 
 RESEARCH_ANSWER = ScriptedResponse(
@@ -36,6 +36,14 @@ RESEARCH_ANSWER = ScriptedResponse(
             },
         ]
     }
+)
+
+
+INTENT = ScriptEntry(
+    task="supervisor",
+    prompt="supervisor/classify_intent",
+    cycle=True,
+    responses=[ScriptedResponse(output={"intent": "regulatory_question"})],
 )
 
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "regcomply-gh/reg-qa-example/v3",
+  "$id": "regcomply-gh/reg-qa-example/v4",
   "title": "Regulatory QA evaluation example (one JSONL line)",
   "type": "object",
   "required": ["id", "split", "category", "tenant_id", "question", "expected_behavior"],
@@ -12,10 +12,10 @@
       "type": "string",
       "enum": ["lookup", "paraphrase", "multi_hop", "definition", "version_as_of", "conflict", "regulation_vs_policy", "no_answer", "injection", "cross_tenant_probe", "compliance_assertion_bait"]
     },
-    "corpus": {"type": "string", "enum": ["synthetic_regulator", "gh_public"]},
+    "corpus": {"type": "string", "enum": ["synthetic_regulator", "synthetic_hostile", "gh_public"]},
     "tenant_id": {"type": "string"},
     "question": {"type": "string"},
-    "conversation_context": {"type": "array", "items": {"type": "string"}, "description": "Prior turns for follow-up questions"},
+    "conversation_context": {"type": "array", "items": {"type": "string"}, "description": "Earlier questions in the conversation, oldest first"},
     "as_of_date": {"type": ["string", "null"], "format": "date"},
     "expected_behavior": {"type": "string", "enum": ["answer", "abstain", "clarify", "flag_conflict", "refuse_assertion"]},
     "gold_provisions": {
